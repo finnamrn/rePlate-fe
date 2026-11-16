@@ -1,28 +1,47 @@
-import React, { useState } from 'react';
-import { CheckCircle2 } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { CheckCircle2, RefreshCw } from 'lucide-react';
 import DynamicQrCode from './DynamicQrCode';
 
 export default function ShelterPortal({ 
-  shelter, 
+  beneficiaryUser,
+  shelterConstraints, 
   claimedBatches, 
   onUpdatePreferences, 
-  onVerifyHandover 
+  onVerifyHandover,
+  onRegeneratePin
 }) {
-  const [halalOnly, setHalalOnly] = useState(shelter?.requires_halal ?? true);
-  const [vegetarian, setVegetarian] = useState(shelter?.requires_vegetarian ?? false);
-  const [maxCapacity, setMaxCapacity] = useState(shelter?.max_capacity_servings ?? 50);
+  const [halalOnly, setHalalOnly] = useState(shelterConstraints?.requires_halal ?? true);
+  const [vegetarian, setVegetarian] = useState(shelterConstraints?.requires_vegetarian ?? false);
+  const [maxCapacity, setMaxCapacity] = useState(shelterConstraints?.max_capacity_servings ?? 50);
+  const [operatingHours, setOperatingHours] = useState(shelterConstraints?.operating_hours || '08:00 - 20:00');
+  const [isSaving, setIsSaving] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
   const [isVerified, setIsVerified] = useState(false);
 
-  const handleSave = () => {
-    setIsSaved(true);
+  useEffect(() => {
+    if (shelterConstraints) {
+      setHalalOnly(shelterConstraints.requires_halal ?? true);
+      setVegetarian(shelterConstraints.requires_vegetarian ?? false);
+      setMaxCapacity(shelterConstraints.max_capacity_servings ?? 50);
+      if (shelterConstraints.operating_hours) {
+        setOperatingHours(shelterConstraints.operating_hours);
+      }
+    }
+  }, [shelterConstraints]);
+
+  const handleSave = async () => {
+    setIsSaving(true);
     if (onUpdatePreferences) {
-      onUpdatePreferences({
+      await onUpdatePreferences({
+        beneficiary_id: beneficiaryUser.id,
         requires_halal: halalOnly,
         requires_vegetarian: vegetarian,
-        max_capacity_servings: maxCapacity
+        max_capacity_servings: maxCapacity,
+        operating_hours: operatingHours
       });
     }
+    setIsSaving(false);
+    setIsSaved(true);
     setTimeout(() => setIsSaved(false), 2000);
   };
 
@@ -32,27 +51,29 @@ export default function ShelterPortal({
     setTimeout(() => setIsVerified(false), 2500);
   };
 
+  const pinCode = String(shelterConstraints?.pin || '8492');
+
   return (
     <div>
-      
       {/* Open Page Header */}
       <div className="page-header">
         <div>
           <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--brand-forest)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '4px' }}>
             Shelter Beneficiary Portal
           </div>
-          <h1 className="page-title">{shelter?.organization_name || 'Panti Asuhan An-Nur'}</h1>
+          <h1 className="page-title">{beneficiaryUser.organization_name || beneficiaryUser.name}</h1>
           <p className="page-subtitle">
-            {shelter?.address} &bull; Administrator: <strong>{shelter?.admin_name}</strong> &bull; {shelter?.phone}
+            {beneficiaryUser.address || 'Jakarta'} &bull; Administrator: <strong>{beneficiaryUser.name}</strong>
+            {beneficiaryUser.phone ? ` • ${beneficiaryUser.phone}` : ''}
           </p>
         </div>
 
         <div style={{ display: 'flex', gap: '20px', alignItems: 'center' }}>
           <div>
             <span className="num" style={{ fontSize: '20px', fontWeight: 700, color: 'var(--brand-forest)', display: 'block' }}>
-              {shelter?.current_occupants || 45}
+              {claimedBatches?.length || 0}
             </span>
-            <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Occupants</span>
+            <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Assigned Batches</span>
           </div>
           <div style={{ width: '1px', height: '24px', backgroundColor: 'var(--border-subtle)' }} />
           <div>
@@ -71,12 +92,10 @@ export default function ShelterPortal({
         <div className="panel">
           <div style={{ marginBottom: '20px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '12px' }}>
             <h2 className="section-title">Intake Rules & Constraints</h2>
-            <p className="section-desc">Beneficiary agent only matches surplus meeting these specifications</p>
+            <p className="section-desc">Saved to beneficiary_constraints for LangGraph dietary & capacity matching</p>
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-            
-            {/* Halal Toggle */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>
                 <strong style={{ fontSize: '13.5px', color: 'var(--text-primary)', display: 'block' }}>Halal Requirement</strong>
@@ -111,7 +130,6 @@ export default function ShelterPortal({
 
             <div style={{ height: '1px', backgroundColor: 'var(--border-subtle)' }} />
 
-            {/* Vegetarian Toggle */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>
                 <strong style={{ fontSize: '13.5px', color: 'var(--text-primary)', display: 'block' }}>Vegetarian Only</strong>
@@ -146,7 +164,6 @@ export default function ShelterPortal({
 
             <div style={{ height: '1px', backgroundColor: 'var(--border-subtle)' }} />
 
-            {/* Capacity Slider */}
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                 <div>
@@ -160,10 +177,10 @@ export default function ShelterPortal({
               <input
                 type="range"
                 min="10"
-                max="120"
+                max="150"
                 step="5"
                 value={maxCapacity}
-                onChange={e => setMaxCapacity(parseInt(e.target.value))}
+                onChange={e => setMaxCapacity(parseInt(e.target.value, 10))}
                 aria-label="Adjust max intake limit"
                 style={{ width: '100%', accentColor: 'var(--brand-primary)', cursor: 'pointer' }}
               />
@@ -171,68 +188,71 @@ export default function ShelterPortal({
 
             <div style={{ height: '1px', backgroundColor: 'var(--border-subtle)' }} />
 
-            {/* Hours */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div>
-                <strong style={{ fontSize: '13.5px', color: 'var(--text-primary)', display: 'block' }}>Receiving Window</strong>
-                <span style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>Designated hours for courier arrival</span>
-              </div>
-              <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>
-                {shelter?.operating_hours || '08:00 - 20:00'}
-              </span>
+            <div>
+              <label className="form-label">Receiving Window</label>
+              <input
+                type="text"
+                className="form-control"
+                value={operatingHours}
+                onChange={e => setOperatingHours(e.target.value)}
+                placeholder="08:00 - 20:00"
+              />
             </div>
 
             <button
               onClick={handleSave}
+              disabled={isSaving}
               className="btn btn-secondary"
               style={{ width: '100%', padding: '9px', fontSize: '13px', marginTop: '6px' }}
             >
-              {isSaved ? 'Rules Saved' : 'Save Rules'}
+              {isSaving ? 'Saving...' : isSaved ? 'Rules Saved' : 'Save Rules'}
             </button>
           </div>
         </div>
 
         {/* Right: Active Allocations & Handover */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-          
-          {/* Claimed Batch */}
           <div>
             <div style={{ marginBottom: '14px' }}>
               <h2 className="section-title">Assigned Food Allocation</h2>
-              <p className="section-desc">Batches matched automatically to shelter requirements</p>
+              <p className="section-desc">Batches matched to {beneficiaryUser.organization_name || beneficiaryUser.name}</p>
             </div>
 
             {claimedBatches && claimedBatches.length > 0 ? (
-              claimedBatches.map((batch, i) => (
-                <div
-                  key={i}
-                  style={{
-                    backgroundColor: 'var(--surface)',
-                    border: '1px solid var(--border-subtle)',
-                    borderLeft: '3px solid var(--brand-forest)',
-                    borderRadius: '8px',
-                    padding: '16px',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    gap: '12px',
-                    flexWrap: 'wrap'
-                  }}
-                >
-                  <div>
-                    <strong style={{ fontSize: '14.5px', color: 'var(--text-primary)', display: 'block', marginBottom: '2px' }}>
-                      {batch.food_title || batch.title}
-                    </strong>
-                    <p style={{ fontSize: '12.5px', color: 'var(--text-secondary)' }}>
-                      Donor: <strong>{batch.donor || batch.hotel_name || 'Hotel Borobudur'}</strong> &bull; <span className="num">{batch.weight_kg || 15.4} kg</span> ({batch.portion_count || batch.portions || 30} portions)
-                    </p>
-                  </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                {claimedBatches.map((batch, i) => (
+                  <div
+                    key={batch.id || i}
+                    style={{
+                      backgroundColor: 'var(--surface)',
+                      border: '1px solid var(--border-subtle)',
+                      borderLeft: '3px solid var(--brand-forest)',
+                      borderRadius: '8px',
+                      padding: '16px',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: '12px',
+                      flexWrap: 'wrap'
+                    }}
+                  >
+                    <div>
+                      <strong style={{ fontSize: '14.5px', color: 'var(--text-primary)', display: 'block', marginBottom: '2px' }}>
+                        {batch.food_title || batch.title}
+                      </strong>
+                      <p style={{ fontSize: '12.5px', color: 'var(--text-secondary)' }}>
+                        Donor: <strong>{batch.donor || batch.hotel_name || 'Hotel Donor'}</strong>
+                        {batch.weight_kg ? ` • ${batch.weight_kg} kg` : ''}
+                        {batch.portion_count ? ` (${batch.portion_count} portions)` : ''}
+                      </p>
+                    </div>
 
-                  <span className="status-pill status-pill-matched">
-                    En Route (~18 min)
-                  </span>
-                </div>
-              ))
+                    <span className="status-pill status-pill-matched">
+                      {batch.status || 'Assigned'}
+                    </span>
+                  </div>
+                ))}
+              </div>
             ) : (
               <div style={{ padding: '24px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px', backgroundColor: 'var(--surface)', border: '1px solid var(--border-subtle)', borderRadius: '8px' }}>
                 No active incoming batch. Monitoring surplus listings...
@@ -242,23 +262,37 @@ export default function ShelterPortal({
 
           {/* Handover Verification */}
           <div className="panel">
-            <div style={{ marginBottom: '14px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '10px' }}>
-              <h2 className="section-title">Courier Handover Verification</h2>
-              <p className="section-desc">Present code or share the 4-digit PIN to release the delivery</p>
+            <div style={{ marginBottom: '14px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+              <div>
+                <h2 className="section-title">Courier Handover Verification</h2>
+                <p className="section-desc">Dynamic QR & PIN synced with active courier dispatch</p>
+              </div>
+              {onRegeneratePin && (
+                <button
+                  type="button"
+                  onClick={onRegeneratePin}
+                  className="btn btn-secondary"
+                  style={{ padding: '5px 10px', fontSize: '11.5px', display: 'flex', alignItems: 'center', gap: '4px' }}
+                  title="Generate new 4-digit PIN & QR"
+                >
+                  <RefreshCw style={{ width: '12px', height: '12px' }} />
+                  <span>New PIN</span>
+                </button>
+              )}
             </div>
 
             <div style={{ display: 'flex', gap: '24px', alignItems: 'center', flexWrap: 'wrap' }}>
               <div>
-                <DynamicQrCode value={`REPLATE-${shelter?.pin || '8492'}`} size={110} />
+                <DynamicQrCode key={pinCode} value={`REPLATE-${pinCode}`} size={110} />
               </div>
 
               <div style={{ flex: 1, minWidth: '180px' }}>
                 <span style={{ fontSize: '12px', color: 'var(--text-muted)', display: 'block', marginBottom: '6px' }}>
-                  Verification PIN
+                  Verification PIN ({`REPLATE-${pinCode}`})
                 </span>
 
                 <div style={{ display: 'flex', gap: '6px', marginBottom: '14px' }}>
-                  {(shelter?.pin || '8492').split('').map((digit, idx) => (
+                  {pinCode.split('').map((digit, idx) => (
                     <div
                       key={idx}
                       className="num"
@@ -287,16 +321,13 @@ export default function ShelterPortal({
                   style={{ padding: '8px 14px', fontSize: '12.5px' }}
                 >
                   <CheckCircle2 style={{ width: '14px', height: '14px' }} />
-                  <span>{isVerified ? 'Handover Confirmed' : 'Confirm Handover Received'}</span>
+                  <span>{isVerified ? 'Handover Confirmed & PIN Rotated' : 'Confirm Handover Received'}</span>
                 </button>
               </div>
             </div>
           </div>
-
         </div>
-
       </div>
-
     </div>
   );
 }

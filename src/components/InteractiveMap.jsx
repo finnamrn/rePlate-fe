@@ -1,12 +1,13 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Navigation, ShieldCheck, Play, Pause, RotateCcw } from 'lucide-react';
 
 export default function InteractiveMap({ 
   pickup = { name: 'Hotel Borobudur', address: 'Pasar Baru, Jakarta Pusat' },
-  delivery = { name: 'Panti Asuhan An-Nur', address: 'Jl. Margonda / Cilandak, Jakarta Selatan' },
+  delivery = { name: 'Panti Asuhan An-Nur', address: 'Cilandak, Jakarta Selatan' },
   eta = 18,
   distance = 8.4,
-  isDelivered = false
+  isDelivered = false,
+  routePolyline = []
 }) {
   const [progress, setProgress] = useState(42);
   const [isPlaying, setIsPlaying] = useState(true);
@@ -17,29 +18,53 @@ export default function InteractiveMap({
     if (isDelivered || !isPlaying) return;
 
     const interval = setInterval(() => {
-      setProgress((prev) => {
-        if (prev >= 98) {
-          return 98;
-        }
-        return prev + 0.5;
-      });
+      setProgress((prev) => (prev >= 98 ? 98 : prev + 0.5));
     }, 400);
 
     return () => clearInterval(interval);
   }, [isPlaying, isDelivered]);
 
-  // Coordinates across Jakarta route
-  const waypoints = [
-    { x: 130, y: 60, label: pickup?.name || 'Hotel Borobudur' },
-    { x: 210, y: 105, label: 'Monas / Gambir' },
-    { x: 280, y: 155, label: 'Bundaran HI' },
-    { x: 350, y: 215, label: 'Kuningan / Semanggi' },
-    { x: 425, y: 265, label: 'Blok M / Cilandak' },
-    { x: 505, y: 315, label: delivery?.name || 'Panti Asuhan An-Nur' }
-  ];
+  // Project either live OSRM GeoJSON polyline or default Jakarta waypoints into SVG space
+  const waypoints = useMemo(() => {
+    if (Array.isArray(routePolyline) && routePolyline.length >= 2) {
+      const lats = routePolyline.map(p => p.latitude);
+      const lngs = routePolyline.map(p => p.longitude);
+      const minLat = Math.min(...lats);
+      const maxLat = Math.max(...lats);
+      const minLng = Math.min(...lngs);
+      const maxLng = Math.max(...lngs);
+      const latSpan = maxLat - minLat || 0.01;
+      const lngSpan = maxLng - minLng || 0.01;
+
+      // Downsample to at most 40 points for smooth SVG rendering
+      const step = Math.max(1, Math.floor(routePolyline.length / 40));
+      const sampled = routePolyline.filter((_, idx) => idx % step === 0 || idx === routePolyline.length - 1);
+
+      return sampled.map(pt => ({
+        x: 110 + ((pt.longitude - minLng) / lngSpan) * 420,
+        y: 310 - ((pt.latitude - minLat) / latSpan) * 240
+      }));
+    }
+
+    return [
+      { x: 130, y: 60 },
+      { x: 210, y: 105 },
+      { x: 280, y: 155 },
+      { x: 350, y: 215 },
+      { x: 425, y: 265 },
+      { x: 505, y: 315 }
+    ];
+  }, [routePolyline]);
+
+  const svgPath = useMemo(() => {
+    return waypoints
+      .map((pt, idx) => `${idx === 0 ? 'M' : 'L'} ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`)
+      .join(' ');
+  }, [waypoints]);
 
   const getPositionOnPath = (pct) => {
     const totalSegments = waypoints.length - 1;
+    if (totalSegments <= 0) return waypoints[0] || { x: 130, y: 60 };
     const scaled = (pct / 100) * totalSegments;
     const segIndex = Math.min(Math.floor(scaled), totalSegments - 1);
     const subPct = scaled - segIndex;
@@ -53,8 +78,10 @@ export default function InteractiveMap({
     };
   };
 
+  const startPt = waypoints[0];
+  const endPt = waypoints[waypoints.length - 1];
   const courierPos = getPositionOnPath(effectiveProgress);
-  const currentEta = Math.max(1, Math.round(eta * (1 - effectiveProgress / 100)));
+  const currentEta = Math.max(1, Math.round((eta || 15) * (1 - effectiveProgress / 100)));
 
   return (
     <div 
@@ -68,7 +95,6 @@ export default function InteractiveMap({
         border: '1px solid var(--border-subtle)' 
       }}
     >
-      {/* Real Map Cartography SVG */}
       <svg
         style={{ width: '100%', height: '100%' }}
         viewBox="0 0 640 370"
@@ -80,80 +106,51 @@ export default function InteractiveMap({
           </pattern>
         </defs>
 
-        {/* Map Canvas */}
         <rect width="640" height="370" fill="#EFECE6" />
-
-        {/* Neighborhood Grid */}
         <rect x="15" y="15" width="610" height="340" fill="url(#urbanBlocks)" opacity="0.85" />
 
-        {/* Parks / Green Areas */}
-        <rect x="180" y="65" width="65" height="50" rx="4" fill="#DDECE2" opacity="0.8" />
-        <rect x="290" y="165" width="55" height="40" rx="4" fill="#DDECE2" opacity="0.7" />
-        <circle cx="440" cy="270" r="26" fill="#DDECE2" opacity="0.7" />
-
-        {/* Water Feature: Ciliwung River */}
-        <path
-          d="M 315 0 C 300 70, 345 140, 310 220 C 280 280, 325 340, 335 370"
-          stroke="#D0DCE5"
-          strokeWidth="6"
-          fill="none"
-          strokeLinecap="round"
-        />
-
-        {/* Major Thoroughfares */}
+        {/* Urban Grid Roads */}
         <path d="M 0 110 Q 300 90 640 130" stroke="#FFFFFF" strokeWidth="7" fill="none" />
-        <path d="M 0 110 Q 300 90 640 130" stroke="#DCD7CE" strokeWidth="1" fill="none" />
-
         <path d="M 0 230 Q 320 210 640 250" stroke="#FFFFFF" strokeWidth="8" fill="none" />
-        <path d="M 0 230 Q 320 210 640 250" stroke="#DCD7CE" strokeWidth="1" fill="none" />
-
         <path d="M 175 0 Q 235 200 195 370" stroke="#FFFFFF" strokeWidth="8" fill="none" />
-        <path d="M 175 0 Q 235 200 195 370" stroke="#DCD7CE" strokeWidth="1" fill="none" />
-
         <path d="M 435 0 Q 395 180 455 370" stroke="#FFFFFF" strokeWidth="7" fill="none" />
-        <path d="M 435 0 Q 395 180 455 370" stroke="#DCD7CE" strokeWidth="1" fill="none" />
 
-        {/* District Labels */}
-        <text x="65" y="42" fill="#9C988F" fontSize="10" fontWeight="700" letterSpacing="0.05em">JAKARTA PUSAT</text>
-        <text x="200" y="80" fill="#78746B" fontSize="9" fontWeight="600">GAMBIR</text>
-        <text x="290" y="140" fill="#78746B" fontSize="9" fontWeight="600">THAMRIN / BUNDARAN HI</text>
-        <text x="440" y="240" fill="#9C988F" fontSize="10" fontWeight="700" letterSpacing="0.05em">JAKARTA SELATAN</text>
-        <text x="480" y="340" fill="#78746B" fontSize="9" fontWeight="600">MARGONDA / CILANDAK</text>
-
-        {/* ACTIVE ROUTE (Polyline) */}
+        {/* ACTIVE ROUTE (OSRM Polyline) */}
         <path
-          d="M 130 60 L 210 105 L 280 155 L 350 215 L 425 265 L 505 315"
+          d={svgPath}
           stroke="#C25327"
           strokeWidth="6"
           strokeLinecap="round"
           strokeLinejoin="round"
+          fill="none"
           opacity="0.18"
         />
         <path
-          d="M 130 60 L 210 105 L 280 155 L 350 215 L 425 265 L 505 315"
+          d={svgPath}
           stroke="#C25327"
           strokeWidth="3"
           strokeLinecap="round"
           strokeLinejoin="round"
+          fill="none"
         />
 
         {/* PICKUP POINT */}
-        <circle cx="130" cy="60" r="12" fill="#2A6B48" fillOpacity="0.15" />
-        <circle cx="130" cy="60" r="5" fill="#2A6B48" stroke="#ffffff" strokeWidth="1.5" />
-        <g transform="translate(130, 36)">
-          <rect x="-52" y="-12" width="104" height="17" rx="3" fill="#1C1E21" />
+        <circle cx={startPt.x} cy={startPt.y} r="12" fill="#2A6B48" fillOpacity="0.15" />
+        <circle cx={startPt.x} cy={startPt.y} r="5" fill="#2A6B48" stroke="#ffffff" strokeWidth="1.5" />
+        <g transform={`translate(${startPt.x}, ${Math.max(24, startPt.y - 22)})`}>
+          <rect x="-56" y="-12" width="112" height="17" rx="3" fill="#1C1E21" />
           <text x="0" y="0" textAnchor="middle" fill="#ffffff" fontSize="9" fontWeight="600">
-            {pickup?.name || 'Hotel Borobudur'}
+            {(pickup?.name || 'Pickup').slice(0, 20)}
           </text>
         </g>
 
         {/* DELIVERY POINT */}
-        <circle cx="505" cy="315" r="12" fill="#B9382E" fillOpacity="0.15" />
-        <circle cx="505" cy="315" r="5" fill="#B9382E" stroke="#ffffff" strokeWidth="1.5" />
-        <g transform="translate(505, 345)">
-          <rect x="-56" y="-3" width="112" height="17" rx="3" fill="#1C1E21" />
+        <circle cx={endPt.x} cy={endPt.y} r="12" fill="#B9382E" fillOpacity="0.15" />
+        <circle cx={endPt.x} cy={endPt.y} r="5" fill="#B9382E" stroke="#ffffff" strokeWidth="1.5" />
+        <g transform={`translate(${endPt.x}, ${Math.min(342, endPt.y + 24)})`}>
+          <rect x="-60" y="-3" width="120" height="17" rx="3" fill="#1C1E21" />
           <text x="0" y="9" textAnchor="middle" fill="#ffffff" fontSize="9" fontWeight="600">
-            {delivery?.name || 'Panti Asuhan An-Nur'}
+            {(delivery?.name || 'Dropoff').slice(0, 22)}
           </text>
         </g>
 
@@ -282,11 +279,11 @@ export default function InteractiveMap({
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
           <ShieldCheck style={{ width: '14px', height: '14px', color: 'var(--brand-forest)' }} />
           <span style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>
-            Route Window: <strong style={{ color: 'var(--text-primary)' }}>T_ETA &lt; T_exp</strong> (Perishable safety constraint satisfied)
+            Route Window: <strong style={{ color: 'var(--text-primary)' }}>T_current + ETA &lt; T_expiration</strong>
           </span>
         </div>
         <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>
-          Mapbox & OpenStreetMap Telemetry
+          {routePolyline?.length > 1 ? 'Live OSRM Road Geometry' : 'OpenStreetMap Telemetry'}
         </span>
       </div>
     </div>

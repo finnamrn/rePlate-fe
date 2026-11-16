@@ -1,18 +1,19 @@
 import React, { useState } from 'react';
-import { Check } from 'lucide-react';
+import { Check, Cpu } from 'lucide-react';
 
 export default function DonorPortal({ 
-  hotel, 
+  donorUser, 
   listings, 
   onAddListing, 
-  isAiNegotiating
+  isAiNegotiating,
+  lastAgentResult
 }) {
   const [foodTitle, setFoodTitle] = useState('Nasi Box Ayam Bakar (Halal)');
   const [category, setCategory] = useState('Protein & Carbs');
   const [weightKg, setWeightKg] = useState('15.4');
   const [portions, setPortions] = useState('30');
-  const [cookedTime, setCookedTime] = useState('1 hour ago');
-  const [expiryTime, setExpiryTime] = useState('3 hours remaining');
+  const [cookedHoursAgo, setCookedHoursAgo] = useState('1');
+  const [expiryInHours, setExpiryInHours] = useState('3');
   const [dietaryTags, setDietaryTags] = useState(['Halal', 'Non-Vegetarian']);
 
   const categories = [
@@ -44,34 +45,59 @@ export default function DonorPortal({
 
   const handleSubmit = (e) => {
     e.preventDefault();
+
+    const nowMs = Date.now();
+    const cookedOffsetHrs = Math.max(0, parseFloat(cookedHoursAgo) || 1);
+    const expiryOffsetHrs = Math.max(0.5, parseFloat(expiryInHours) || 3);
+
+    // Backend FoodListingCreate requires ISO-8601 timestamps
+    const cookedIso = new Date(nowMs - cookedOffsetHrs * 3600000).toISOString();
+    const expirationIso = new Date(nowMs + expiryOffsetHrs * 3600000).toISOString();
+
+    // Ensure backend dietary_and_capacity_matching_node detects dietary rules from category/title
+    const dietaryPrefix = dietaryTags.includes('Vegetarian')
+      ? 'Vegetarian Halal'
+      : dietaryTags.includes('Halal')
+      ? 'Halal'
+      : 'Non-Halal';
+
     onAddListing({
+      donor_id: donorUser.id,
+      hotel_name: donorUser.organization_name || donorUser.name,
       food_title: foodTitle,
-      category,
+      category: `${category} (${dietaryPrefix})`,
       weight_kg: parseFloat(weightKg) || 10,
-      portion_count: parseInt(portions) || 20,
-      cooked_time: cookedTime,
-      expiration_time: expiryTime,
-      dietary_tags: dietaryTags,
-      hotel_name: hotel.name,
-      donor_id: hotel.id
+      portion_count: parseInt(portions, 10) || 20,
+      cooked_time: cookedIso,
+      expiration_time: expirationIso,
+      dietary_tags: dietaryTags
     });
   };
 
+  const formatExpirationLabel = (exp) => {
+    if (!exp) return '-';
+    const parsed = Date.parse(exp);
+    if (!Number.isNaN(parsed)) {
+      const diffHrs = ((parsed - Date.now()) / 3600000).toFixed(1);
+      return diffHrs > 0 ? `${diffHrs}h remaining` : 'Expired';
+    }
+    return exp;
+  };
+
   const pendingCount = listings.filter(l => l.status === 'Pending').length;
-  const matchedCount = listings.filter(l => l.status === 'Matched' || l.status === 'Completed').length;
+  const matchedCount = listings.filter(l => l.status === 'Matched' || l.status === 'Delivered' || l.status === 'Completed').length;
 
   return (
     <div>
-      
       {/* Open Page Header */}
       <div className="page-header">
         <div>
           <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--brand-primary)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '4px' }}>
             Hotel Donor Portal
           </div>
-          <h1 className="page-title">{hotel.name}</h1>
+          <h1 className="page-title">{donorUser.organization_name || donorUser.name}</h1>
           <p className="page-subtitle">
-            {hotel.address} &bull; Executive Chef: <strong>{hotel.chef}</strong>
+            {donorUser.address || 'Jakarta'} &bull; PIC: <strong>{donorUser.name}</strong>
           </p>
         </div>
 
@@ -83,19 +109,17 @@ export default function DonorPortal({
           <div style={{ width: '1px', height: '24px', backgroundColor: 'var(--border-subtle)' }} />
           <div>
             <span className="num" style={{ fontSize: '20px', fontWeight: 700, color: 'var(--brand-forest)', display: 'block' }}>{matchedCount}</span>
-            <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Active</span>
+            <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Matched / Delivered</span>
           </div>
         </div>
       </div>
 
       {/* Main Working Area */}
       <div style={{ marginBottom: '40px', maxWidth: '820px' }}>
-        
-        {/* Form Panel */}
         <div className="panel">
           <div style={{ marginBottom: '18px' }}>
             <h2 className="section-title">Log Surplus Food Batch</h2>
-            <p className="section-desc">Quick entry for banquet surplus before shelf life expires</p>
+            <p className="section-desc">Submit edible surplus to trigger automated LangGraph shelter matching & courier dispatch</p>
           </div>
 
           {/* Presets Row */}
@@ -195,21 +219,29 @@ export default function DonorPortal({
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
               <div className="form-field">
-                <label className="form-label">Cooked Time</label>
+                <label className="form-label">Cooked (Hours Ago)</label>
                 <input
-                  type="text"
-                  className="form-control"
-                  value={cookedTime}
-                  onChange={e => setCookedTime(e.target.value)}
+                  type="number"
+                  step="0.5"
+                  min="0"
+                  max="12"
+                  className="form-control num"
+                  value={cookedHoursAgo}
+                  onChange={e => setCookedHoursAgo(e.target.value)}
+                  required
                 />
               </div>
               <div className="form-field">
-                <label className="form-label">Expiration Cutoff</label>
+                <label className="form-label">Safe Window (Hours Remaining)</label>
                 <input
-                  type="text"
-                  className="form-control"
-                  value={expiryTime}
-                  onChange={e => setExpiryTime(e.target.value)}
+                  type="number"
+                  step="0.5"
+                  min="0.5"
+                  max="24"
+                  className="form-control num"
+                  value={expiryInHours}
+                  onChange={e => setExpiryInHours(e.target.value)}
+                  required
                 />
               </div>
             </div>
@@ -251,19 +283,43 @@ export default function DonorPortal({
               disabled={isAiNegotiating}
               style={{ width: '100%', padding: '10px 16px', fontSize: '14px', marginTop: '6px' }}
             >
-              {isAiNegotiating ? 'Evaluating Matches...' : 'Submit Food Batch'}
+              {isAiNegotiating ? 'Running AI Negotiation Agent...' : 'Submit Food Batch'}
             </button>
           </form>
-        </div>
 
+          {/* AI Agent Execution Trace */}
+          {lastAgentResult && lastAgentResult.logs && lastAgentResult.logs.length > 0 && (
+            <div
+              style={{
+                marginTop: '18px',
+                padding: '12px 14px',
+                borderRadius: '6px',
+                backgroundColor: lastAgentResult.status === 'success' ? 'var(--brand-forest-soft)' : 'var(--brand-amber-soft)',
+                border: `1px solid ${lastAgentResult.status === 'success' ? 'var(--brand-forest-line)' : 'var(--brand-amber-line)'}`
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px' }}>
+                <Cpu style={{ width: '14px', height: '14px', color: lastAgentResult.status === 'success' ? 'var(--brand-forest)' : 'var(--brand-amber)' }} />
+                <strong style={{ fontSize: '12.5px', color: 'var(--text-primary)' }}>
+                  LangGraph Agent Decision Trace ({lastAgentResult.status})
+                </strong>
+              </div>
+              <ul style={{ paddingLeft: '16px', fontSize: '12px', color: 'var(--text-secondary)', display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                {lastAgentResult.logs.map((line, i) => (
+                  <li key={i}>{line}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* Food Surplus Listings Table (Open table layout, no unnecessary enclosing card) */}
+      {/* Food Surplus Listings Table (Scoped strictly to this Donor) */}
       <div style={{ marginBottom: '32px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '14px' }}>
           <div>
             <h2 className="section-title">Surplus History</h2>
-            <p className="section-desc">Recorded batches from {hotel.name}</p>
+            <p className="section-desc">Recorded batches from {donorUser.organization_name || donorUser.name}</p>
           </div>
           <span style={{ fontSize: '12.5px', color: 'var(--text-muted)' }}>
             <span className="num" style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{listings.length}</span> batches logged
@@ -277,55 +333,52 @@ export default function DonorPortal({
                 <th style={{ padding: '10px 14px' }}>Item</th>
                 <th style={{ padding: '10px 14px' }}>Category</th>
                 <th style={{ padding: '10px 14px' }}>Amount</th>
-                <th style={{ padding: '10px 14px' }}>Dietary</th>
                 <th style={{ padding: '10px 14px' }}>Cutoff</th>
                 <th style={{ padding: '10px 14px' }}>Status</th>
                 <th style={{ padding: '10px 14px' }}>Destination</th>
               </tr>
             </thead>
             <tbody>
-              {listings.map((item, idx) => (
-                <tr key={idx} style={{ borderBottom: '1px solid var(--border-subtle)' }}>
-                  <td style={{ padding: '11px 14px', fontWeight: 600, color: 'var(--text-primary)' }}>
-                    {item.food_title}
-                  </td>
-                  <td style={{ padding: '11px 14px', color: 'var(--text-secondary)' }}>
-                    {item.category}
-                  </td>
-                  <td style={{ padding: '11px 14px' }}>
-                    <span className="num" style={{ fontWeight: 600 }}>{item.weight_kg} kg</span>
-                    <span style={{ color: 'var(--text-muted)', fontSize: '11.5px', marginLeft: '5px' }}>({item.portion_count} svgs)</span>
-                  </td>
-                  <td style={{ padding: '11px 14px' }}>
-                    <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
-                      {item.dietary_tags?.map(t => (
-                        <span key={t} style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>
-                          {t}
-                        </span>
-                      ))}
-                    </div>
-                  </td>
-                  <td style={{ padding: '11px 14px', color: 'var(--brand-danger)', fontSize: '12px' }}>
-                    {item.expiration_time}
-                  </td>
-                  <td style={{ padding: '11px 14px' }}>
-                    <span className={`status-pill ${
-                      item.status === 'Matched' ? 'status-pill-matched' :
-                      item.status === 'Completed' ? 'status-pill-neutral' : 'status-pill-pending'
-                    }`}>
-                      {item.status}
-                    </span>
-                  </td>
-                  <td style={{ padding: '11px 14px', color: 'var(--text-secondary)' }}>
-                    {item.matched_beneficiary || 'Searching...'}
+              {listings.length === 0 ? (
+                <tr>
+                  <td colSpan={6} style={{ padding: '20px', textAlign: 'center', color: 'var(--text-muted)' }}>
+                    No surplus batches logged yet for {donorUser.organization_name || donorUser.name}.
                   </td>
                 </tr>
-              ))}
+              ) : (
+                listings.map((item, idx) => (
+                  <tr key={item.id || idx} style={{ borderBottom: '1px solid var(--border-subtle)' }}>
+                    <td style={{ padding: '11px 14px', fontWeight: 600, color: 'var(--text-primary)' }}>
+                      {item.food_title}
+                    </td>
+                    <td style={{ padding: '11px 14px', color: 'var(--text-secondary)' }}>
+                      {item.category}
+                    </td>
+                    <td style={{ padding: '11px 14px' }}>
+                      <span className="num" style={{ fontWeight: 600 }}>{item.weight_kg} kg</span>
+                      <span style={{ color: 'var(--text-muted)', fontSize: '11.5px', marginLeft: '5px' }}>({item.portion_count} svgs)</span>
+                    </td>
+                    <td style={{ padding: '11px 14px', color: 'var(--brand-danger)', fontSize: '12px' }}>
+                      {formatExpirationLabel(item.expiration_time)}
+                    </td>
+                    <td style={{ padding: '11px 14px' }}>
+                      <span className={`status-pill ${
+                        item.status === 'Matched' ? 'status-pill-matched' :
+                        (item.status === 'Delivered' || item.status === 'Completed') ? 'status-pill-neutral' : 'status-pill-pending'
+                      }`}>
+                        {item.status}
+                      </span>
+                    </td>
+                    <td style={{ padding: '11px 14px', color: 'var(--text-secondary)' }}>
+                      {item.matched_beneficiary || (item.status === 'Matched' || item.status === 'Delivered' ? 'Assigned Shelter' : 'Pending Match')}
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
       </div>
-
     </div>
   );
 }
