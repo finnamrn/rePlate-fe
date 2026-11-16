@@ -180,7 +180,6 @@ export default function App() {
             listings={listings}
             onAddListing={handleTriggerAiDemo}
             isAiNegotiating={isAiNegotiating}
-            aiStep={aiStep}
           />
         )}
 

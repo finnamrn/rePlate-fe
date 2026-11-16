@@ -5,8 +5,7 @@ export default function DonorPortal({
   hotel, 
   listings, 
   onAddListing, 
-  isAiNegotiating, 
-  aiStep 
+  isAiNegotiating
 }) {
   const [foodTitle, setFoodTitle] = useState('Nasi Box Ayam Bakar (Halal)');
   const [category, setCategory] = useState('Protein & Carbs');
@@ -89,8 +88,8 @@ export default function DonorPortal({
         </div>
       </div>
 
-      {/* Main 2-Column Working Area */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.3fr) minmax(0, 1fr)', gap: '32px', marginBottom: '40px' }}>
+      {/* Main Working Area */}
+      <div style={{ marginBottom: '40px', maxWidth: '820px' }}>
         
         {/* Form Panel */}
         <div className="panel">
@@ -255,90 +254,6 @@ export default function DonorPortal({
               {isAiNegotiating ? 'Evaluating Matches...' : 'Submit Food Batch'}
             </button>
           </form>
-        </div>
-
-        {/* Live Matching Status (Open timeline layout, not boxed in another heavy card) */}
-        <div style={{ padding: '8px 0' }}>
-          <div style={{ marginBottom: '20px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '12px' }}>
-            <h2 className="section-title">Matching Status</h2>
-            <p className="section-desc">
-              {isAiNegotiating ? 'Reconciling constraints across nearby shelters' : 'System standby for next entry'}
-            </p>
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            
-            <div style={{ display: 'flex', gap: '14px', alignItems: 'flex-start' }}>
-              <div style={{ width: '22px', height: '22px', borderRadius: '50%', backgroundColor: aiStep >= 1 ? 'var(--brand-forest-soft)' : 'var(--surface-subtle)', color: aiStep >= 1 ? 'var(--brand-forest)' : 'var(--text-muted)', border: '1px solid ' + (aiStep >= 1 ? 'var(--brand-forest-line)' : 'var(--border-subtle)'), display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: '11px', flexShrink: 0 }}>
-                1
-              </div>
-              <div>
-                <span style={{ fontSize: '13px', fontWeight: 600, color: aiStep >= 1 ? 'var(--text-primary)' : 'var(--text-muted)' }}>
-                  Food Safety Verification
-                </span>
-                <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '2px' }}>
-                  Cooked {cookedTime}, expiration cutoff within {expiryTime}.
-                </p>
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', gap: '14px', alignItems: 'flex-start' }}>
-              <div style={{ width: '22px', height: '22px', borderRadius: '50%', backgroundColor: aiStep >= 2 ? 'var(--brand-forest-soft)' : 'var(--surface-subtle)', color: aiStep >= 2 ? 'var(--brand-forest)' : 'var(--text-muted)', border: '1px solid ' + (aiStep >= 2 ? 'var(--brand-forest-line)' : 'var(--border-subtle)'), display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: '11px', flexShrink: 0 }}>
-                2
-              </div>
-              <div>
-                <span style={{ fontSize: '13px', fontWeight: 600, color: aiStep >= 2 ? 'var(--text-primary)' : 'var(--text-muted)' }}>
-                  Spatial Radius Search
-                </span>
-                <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '2px' }}>
-                  Scanning beneficiary radius (3km &rarr; 5km) from {hotel.address}.
-                </p>
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', gap: '14px', alignItems: 'flex-start' }}>
-              <div style={{ width: '22px', height: '22px', borderRadius: '50%', backgroundColor: aiStep >= 3 ? 'var(--brand-forest-soft)' : 'var(--surface-subtle)', color: aiStep >= 3 ? 'var(--brand-forest)' : 'var(--text-muted)', border: '1px solid ' + (aiStep >= 3 ? 'var(--brand-forest-line)' : 'var(--border-subtle)'), display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: '11px', flexShrink: 0 }}>
-                3
-              </div>
-              <div>
-                <span style={{ fontSize: '13px', fontWeight: 600, color: aiStep >= 3 ? 'var(--text-primary)' : 'var(--text-muted)' }}>
-                  Dietary & Capacity Matching
-                </span>
-                <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '2px' }}>
-                  Evaluating Halal compliance and shelter intake quotas.
-                </p>
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', gap: '14px', alignItems: 'flex-start' }}>
-              <div style={{ width: '22px', height: '22px', borderRadius: '50%', backgroundColor: aiStep >= 4 ? 'var(--brand-forest-soft)' : 'var(--surface-subtle)', color: aiStep >= 4 ? 'var(--brand-forest)' : 'var(--text-muted)', border: '1px solid ' + (aiStep >= 4 ? 'var(--brand-forest-line)' : 'var(--border-subtle)'), display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: '11px', flexShrink: 0 }}>
-                4
-              </div>
-              <div>
-                <span style={{ fontSize: '13px', fontWeight: 600, color: aiStep >= 4 ? 'var(--text-primary)' : 'var(--text-muted)' }}>
-                  Match Resolution
-                </span>
-                <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '2px' }}>
-                  Matched to <strong>Panti Asuhan An-Nur</strong>. Handover PIN: <code className="num" style={{ backgroundColor: 'var(--surface-subtle)', padding: '1px 4px', borderRadius: '3px' }}>8492</code>.
-                </p>
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', gap: '14px', alignItems: 'flex-start' }}>
-              <div style={{ width: '22px', height: '22px', borderRadius: '50%', backgroundColor: aiStep >= 5 ? 'var(--brand-forest-soft)' : 'var(--surface-subtle)', color: aiStep >= 5 ? 'var(--brand-forest)' : 'var(--text-muted)', border: '1px solid ' + (aiStep >= 5 ? 'var(--brand-forest-line)' : 'var(--border-subtle)'), display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: '11px', flexShrink: 0 }}>
-                5
-              </div>
-              <div>
-                <span style={{ fontSize: '13px', fontWeight: 600, color: aiStep >= 5 ? 'var(--text-primary)' : 'var(--text-muted)' }}>
-                  Courier Dispatched
-                </span>
-                <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '2px' }}>
-                  Assigned to Courier Dimas Wicaksono. Route navigation ETA: 18 min.
-                </p>
-              </div>
-            </div>
-
-          </div>
         </div>
 
       </div>

@@ -315,26 +315,46 @@ export default function Navbar({
               )}
             </div>
           ) : (
-            <button
-              onClick={() => onOpenAuthModal('login')}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                padding: '7px 14px',
-                borderRadius: '6px',
-                backgroundColor: 'var(--brand-primary)',
-                color: '#FFFFFF',
-                fontSize: '12.5px',
-                fontWeight: 600,
-                border: 'none',
-                cursor: 'pointer',
-                transition: 'all 0.15s ease'
-              }}
-            >
-              <LogIn style={{ width: '13px', height: '13px' }} />
-              <span>Masuk / Daftar</span>
-            </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <button
+                type="button"
+                onClick={() => onOpenAuthModal('login')}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '6px 12px',
+                  borderRadius: '6px',
+                  backgroundColor: 'transparent',
+                  color: 'var(--text-primary)',
+                  fontSize: '12.5px',
+                  fontWeight: 600,
+                  border: '1px solid var(--border-subtle)',
+                  cursor: 'pointer',
+                  transition: 'all 0.15s ease'
+                }}
+              >
+                <LogIn style={{ width: '13px', height: '13px', color: 'var(--text-muted)' }} />
+                <span>Masuk</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenAuthModal('signup')}
+                style={{
+                  padding: '6px 14px',
+                  borderRadius: '6px',
+                  backgroundColor: 'var(--brand-primary)',
+                  color: '#FFFFFF',
+                  fontSize: '12.5px',
+                  fontWeight: 600,
+                  border: 'none',
+                  cursor: 'pointer',
+                  transition: 'all 0.15s ease'
+                }}
+              >
+                Daftar
+              </button>
+            </div>
           )}
 
         </div>
