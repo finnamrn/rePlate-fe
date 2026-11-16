@@ -1,74 +1,109 @@
 import React from 'react';
-import { X, Award, ShieldCheck, FileText, CheckCircle2, Download, Printer } from 'lucide-react';
+import { X, Award, FileText } from 'lucide-react';
 import { PROJECT_INFO } from '../data/mockData';
 
 export default function ProjectSpecsModal({ isOpen, onClose }) {
   if (!isOpen) return null;
 
   return (
-    <div style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.65)', backdropFilter: 'blur(4px)', zIndex: 100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
-      <div className="card" style={{ maxWidth: '680px', width: '100%', maxHeight: '90vh', overflowY: 'auto', position: 'relative', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)' }}>
+    <div 
+      style={{ 
+        position: 'fixed', 
+        inset: 0, 
+        backgroundColor: 'rgba(28, 30, 33, 0.45)', 
+        backdropFilter: 'blur(2px)', 
+        zIndex: 100, 
+        display: 'flex', 
+        alignItems: 'center', 
+        justifyContent: 'center', 
+        padding: '16px' 
+      }}
+      onClick={onClose}
+    >
+      <div 
+        style={{ 
+          maxWidth: '580px', 
+          width: '100%', 
+          maxHeight: '88vh', 
+          overflowY: 'auto', 
+          position: 'relative', 
+          backgroundColor: '#FFFFFF',
+          borderRadius: '10px',
+          border: '1px solid var(--border-subtle)',
+          boxShadow: 'var(--shadow-overlay)',
+          padding: '24px'
+        }}
+        onClick={e => e.stopPropagation()}
+      >
         
         {/* Close Button */}
         <button
           onClick={onClose}
-          style={{ position: 'absolute', top: '20px', right: '20px', padding: '6px', borderRadius: '8px', background: '#F1F5F9', color: '#64748B' }}
+          aria-label="Close modal"
+          style={{ 
+            position: 'absolute', 
+            top: '18px', 
+            right: '18px', 
+            padding: '4px', 
+            borderRadius: '4px', 
+            color: 'var(--text-muted)'
+          }}
         >
-          <X style={{ width: '18px', height: '18px' }} />
+          <X style={{ width: '16px', height: '16px' }} />
         </button>
 
         {/* Modal Header */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '18px' }}>
-          <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: '#FFF1E8', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <Award style={{ width: '24px', height: '24px', color: '#E98256' }} />
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '12px' }}>
+          <div style={{ width: '36px', height: '36px', borderRadius: '6px', backgroundColor: 'var(--brand-primary-soft)', border: '1px solid var(--brand-primary-line)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <Award style={{ width: '18px', height: '18px', color: 'var(--brand-primary)' }} />
           </div>
           <div>
-            <h2 style={{ fontSize: '20px' }}>rePlate Academic Specification & MoU</h2>
-            <p style={{ fontSize: '12px', color: '#64748B' }}>Rekayasa Perangkat Lunak-01 • Universitas Indonesia 2026</p>
+            <h2 style={{ fontSize: '17px', color: 'var(--text-primary)' }}>Project Specifications & MoU</h2>
+            <p style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Rekayasa Perangkat Lunak-01 &bull; Universitas Indonesia 2026</p>
           </div>
         </div>
 
-        {/* Project Group & Team */}
-        <div style={{ padding: '16px', background: '#F8FAFC', borderRadius: '12px', border: '1px solid #E2E8F0', marginBottom: '18px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-            <strong style={{ fontSize: '14px', color: '#0F172A' }}>Engineering Team ({PROJECT_INFO.group})</strong>
-            <span className="badge badge-primary">FTUI 2026</span>
+        {/* Team Details */}
+        <div style={{ padding: '12px 14px', backgroundColor: 'var(--surface-subtle)', borderRadius: '6px', marginBottom: '14px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+            <strong style={{ fontSize: '13px', color: 'var(--text-primary)' }}>Engineering Team ({PROJECT_INFO.group})</strong>
+            <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--brand-primary)' }}>FTUI 2026</span>
           </div>
-          <p style={{ fontSize: '12px', color: '#64748B', marginBottom: '12px' }}>
+          <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '8px' }}>
             Lecturer: <strong>{PROJECT_INFO.lecturer}</strong>
           </p>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
             {PROJECT_INFO.members.map((m, idx) => (
-              <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', padding: '6px 10px', background: '#FFFFFF', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
-                <span style={{ fontWeight: 700, color: '#0F172A' }}>{m.name} ({m.npm})</span>
-                <span style={{ color: '#64748B', fontWeight: 600 }}>{m.role}</span>
+              <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', padding: '5px 8px', backgroundColor: '#FFFFFF', borderRadius: '4px', border: '1px solid var(--border-subtle)' }}>
+                <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{m.name} ({m.npm})</span>
+                <span style={{ color: 'var(--text-secondary)', fontSize: '11.5px' }}>{m.role}</span>
               </div>
             ))}
           </div>
         </div>
 
         {/* Official MoU Box */}
-        <div style={{ padding: '16px', background: '#FFF8F0', borderRadius: '12px', border: '1px solid #F8D9C4', marginBottom: '18px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
-            <FileText style={{ width: '16px', height: '16px', color: '#C25424' }} />
-            <strong style={{ fontSize: '14px', color: '#9A3412' }}>Memorandum of Understanding (MoU)</strong>
+        <div style={{ padding: '12px 14px', backgroundColor: 'var(--brand-primary-soft)', borderRadius: '6px', border: '1px solid var(--brand-primary-line)', marginBottom: '16px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
+            <FileText style={{ width: '14px', height: '14px', color: 'var(--brand-primary)' }} />
+            <strong style={{ fontSize: '13px', color: 'var(--brand-primary-hover)' }}>Memorandum of Understanding (MoU)</strong>
           </div>
-          <p style={{ fontSize: '12px', color: '#7C2D12', marginBottom: '8px' }}>
-            MoU Number: <strong>{PROJECT_INFO.mou_number}</strong>
+          <p style={{ fontSize: '11.5px', color: 'var(--text-secondary)', marginBottom: '4px' }}>
+            Document ID: <strong>{PROJECT_INFO.mou_number}</strong>
           </p>
-          <p style={{ fontSize: '11px', color: '#9A3412', lineHeight: 1.5 }}>
-            Between <strong>rePlate Project Team</strong> and <strong>{PROJECT_INFO.partner_hotel}</strong> regarding edible food surplus redistribution and automated ESG emissions abating protocols.
+          <p style={{ fontSize: '11.5px', color: 'var(--text-secondary)', lineHeight: 1.45 }}>
+            Operational partnership between the <strong>rePlate Team</strong> and <strong>{PROJECT_INFO.partner_hotel}</strong> for automated edible food surplus recovery and real-time carbon reduction quantification.
           </p>
         </div>
 
-        {/* Action Button */}
+        {/* Close Button */}
         <button
           onClick={onClose}
           className="btn btn-primary"
-          style={{ width: '100%', padding: '10px' }}
+          style={{ width: '100%', padding: '9px' }}
         >
-          Close Specifications
+          Close
         </button>
 
       </div>

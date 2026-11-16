@@ -1,11 +1,8 @@
 import React from 'react';
 
-export default function DynamicQrCode({ value = 'REPLATE-8492-CLAIM-2026', size = 140 }) {
-  // Deterministic SVG QR pattern generator for visual authenticity
-  // Uses matrix algorithm to simulate crisp QR codes with 3 finder patterns and timing strips
+export default function DynamicQrCode({ value = 'REPLATE-8492-CLAIM-2026', size = 110 }) {
   const matrixSize = 25;
   
-  // Hash function to deterministically set cells based on value
   const isDark = (r, c) => {
     // Top-left finder pattern (7x7)
     if (r < 7 && c < 7) {
@@ -37,7 +34,6 @@ export default function DynamicQrCode({ value = 'REPLATE-8492-CLAIM-2026', size 
       return false;
     }
 
-    // Pseudo-random deterministic hash based on coordinates and string
     let hash = 0;
     const str = `${value}-${r}-${c}`;
     for (let i = 0; i < str.length; i++) {
@@ -50,7 +46,17 @@ export default function DynamicQrCode({ value = 'REPLATE-8492-CLAIM-2026', size 
   const cellSize = size / matrixSize;
 
   return (
-    <div className="relative inline-block p-3 bg-white rounded-2xl shadow-md border border-slate-200">
+    <div 
+      style={{
+        display: 'inline-block',
+        position: 'relative',
+        padding: '8px',
+        backgroundColor: '#FFFFFF',
+        borderRadius: '6px',
+        border: '1px solid var(--border-subtle)',
+        boxShadow: 'var(--shadow-subtle)'
+      }}
+    >
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
         <rect width={size} height={size} fill="#ffffff" />
         {Array.from({ length: matrixSize }).map((_, r) =>
@@ -61,10 +67,10 @@ export default function DynamicQrCode({ value = 'REPLATE-8492-CLAIM-2026', size 
                   key={`${r}-${c}`}
                   x={c * cellSize}
                   y={r * cellSize}
-                  width={cellSize * 0.95}
-                  height={cellSize * 0.95}
-                  rx={cellSize * 0.2}
-                  fill="#0F172A"
+                  width={cellSize * 0.94}
+                  height={cellSize * 0.94}
+                  rx={cellSize * 0.1}
+                  fill="#1C1E21"
                 />
               );
             }
@@ -72,11 +78,25 @@ export default function DynamicQrCode({ value = 'REPLATE-8492-CLAIM-2026', size 
           })
         )}
       </svg>
-      {/* Central rePlate Badge */}
+      {/* Central clean label */}
       <div 
-        className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-amber-500 text-slate-950 font-black text-[9px] w-6 h-6 rounded-lg flex items-center justify-center shadow-md border-2 border-white select-none"
+        style={{
+          position: 'absolute',
+          top: '50%',
+          left: '50%',
+          transform: 'translate(-50%, -50%)',
+          backgroundColor: '#FFFFFF',
+          border: '1px solid var(--border-strong)',
+          borderRadius: '3px',
+          padding: '1px 4px',
+          fontSize: '8.5px',
+          fontWeight: 700,
+          color: 'var(--text-primary)',
+          letterSpacing: '-0.02em',
+          userSelect: 'none'
+        }}
       >
-        rP
+        rePlate
       </div>
     </div>
   );

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Navigation, ShieldCheck, MapPin, CheckCircle2, RotateCcw, Play, Pause, Zap } from 'lucide-react';
+import { Navigation, ShieldCheck, Play, Pause, RotateCcw } from 'lucide-react';
 
 export default function InteractiveMap({ 
   pickup = { name: 'Hotel Borobudur', address: 'Pasar Baru, Jakarta Pusat' },
@@ -8,17 +8,13 @@ export default function InteractiveMap({
   distance = 8.4,
   isDelivered = false
 }) {
-  const [progress, setProgress] = useState(isDelivered ? 100 : 42);
-  const [isPlaying, setIsPlaying] = useState(!isDelivered);
+  const [progress, setProgress] = useState(42);
+  const [isPlaying, setIsPlaying] = useState(true);
+
+  const effectiveProgress = isDelivered ? 100 : progress;
 
   useEffect(() => {
-    if (isDelivered) {
-      setProgress(100);
-      setIsPlaying(false);
-      return;
-    }
-
-    if (!isPlaying) return;
+    if (isDelivered || !isPlaying) return;
 
     const interval = setInterval(() => {
       setProgress((prev) => {
@@ -32,14 +28,14 @@ export default function InteractiveMap({
     return () => clearInterval(interval);
   }, [isPlaying, isDelivered]);
 
-  // Waypoints across Central & South Jakarta
+  // Coordinates across Jakarta route
   const waypoints = [
-    { x: 140, y: 55, label: 'Pasar Baru' },
-    { x: 220, y: 95, label: 'Monas / Gambir' },
-    { x: 280, y: 150, label: 'Bundaran HI' },
-    { x: 340, y: 210, label: 'Kuningan / Semanggi' },
-    { x: 420, y: 260, label: 'Blok M / Cilandak' },
-    { x: 500, y: 310, label: 'Panti Asuhan An-Nur' }
+    { x: 130, y: 60, label: pickup?.name || 'Hotel Borobudur' },
+    { x: 210, y: 105, label: 'Monas / Gambir' },
+    { x: 280, y: 155, label: 'Bundaran HI' },
+    { x: 350, y: 215, label: 'Kuningan / Semanggi' },
+    { x: 425, y: 265, label: 'Blok M / Cilandak' },
+    { x: 505, y: 315, label: delivery?.name || 'Panti Asuhan An-Nur' }
   ];
 
   const getPositionOnPath = (pct) => {
@@ -57,167 +53,240 @@ export default function InteractiveMap({
     };
   };
 
-  const courierPos = getPositionOnPath(progress);
-  const currentEta = Math.max(1, Math.round(eta * (1 - progress / 100)));
+  const courierPos = getPositionOnPath(effectiveProgress);
+  const currentEta = Math.max(1, Math.round(eta * (1 - effectiveProgress / 100)));
 
   return (
-    <div style={{ position: 'relative', width: '100%', height: '380px', borderRadius: '16px', overflow: 'hidden', background: '#0F172A', border: '1px solid #334155', boxShadow: 'inset 0 2px 8px rgba(0,0,0,0.4)' }}>
-      {/* Dynamic Map SVG */}
+    <div 
+      style={{ 
+        position: 'relative', 
+        width: '100%', 
+        height: '370px', 
+        borderRadius: '8px', 
+        overflow: 'hidden', 
+        backgroundColor: '#F3F2EE', 
+        border: '1px solid var(--border-subtle)' 
+      }}
+    >
+      {/* Real Map Cartography SVG */}
       <svg
         style={{ width: '100%', height: '100%' }}
-        viewBox="0 0 640 380"
+        viewBox="0 0 640 370"
         preserveAspectRatio="xMidYMid slice"
       >
         <defs>
-          <linearGradient id="webMapBg" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#0B1329" />
-            <stop offset="50%" stopColor="#0F172A" />
-            <stop offset="100%" stopColor="#080F1E" />
-          </linearGradient>
-
-          <filter id="courierGlow" x="-50%" y="-50%" width="200%" height="200%">
-            <feGaussianBlur in="SourceGraphic" stdDeviation="4" />
-          </filter>
+          <pattern id="urbanBlocks" width="40" height="40" patternUnits="userSpaceOnUse">
+            <rect width="38" height="38" fill="#FAF9F5" stroke="#EFECE5" strokeWidth="1" rx="2" />
+          </pattern>
         </defs>
 
-        {/* Map Base */}
-        <rect width="640" height="380" fill="url(#webMapBg)" />
+        {/* Map Canvas */}
+        <rect width="640" height="370" fill="#EFECE6" />
 
-        {/* Grid Coordinates (OSM Grid Simulation) */}
-        <g stroke="#1E293B" strokeWidth="1" strokeDasharray="3,4" opacity="0.4">
-          <line x1="0" y1="80" x2="640" y2="80" />
-          <line x1="0" y1="160" x2="640" y2="160" />
-          <line x1="0" y1="240" x2="640" y2="240" />
-          <line x1="0" y1="320" x2="640" y2="320" />
-          <line x1="100" y1="0" x2="100" y2="380" />
-          <line x1="200" y1="0" x2="200" y2="380" />
-          <line x1="300" y1="0" x2="300" y2="380" />
-          <line x1="400" y1="0" x2="400" y2="380" />
-          <line x1="500" y1="0" x2="500" y2="380" />
-        </g>
+        {/* Neighborhood Grid */}
+        <rect x="15" y="15" width="610" height="340" fill="url(#urbanBlocks)" opacity="0.85" />
 
-        {/* City Arterials */}
-        <path d="M 0 120 Q 300 100 640 140" stroke="#1E2B4A" strokeWidth="7" fill="none" />
-        <path d="M 0 240 Q 320 220 640 260" stroke="#1E2B4A" strokeWidth="8" fill="none" />
-        <path d="M 180 0 Q 240 200 200 380" stroke="#1E2B4A" strokeWidth="8" fill="none" />
-        <path d="M 440 0 Q 400 180 460 380" stroke="#1E2B4A" strokeWidth="6" fill="none" />
+        {/* Parks / Green Areas */}
+        <rect x="180" y="65" width="65" height="50" rx="4" fill="#DDECE2" opacity="0.8" />
+        <rect x="290" y="165" width="55" height="40" rx="4" fill="#DDECE2" opacity="0.7" />
+        <circle cx="440" cy="270" r="26" fill="#DDECE2" opacity="0.7" />
 
-        {/* River (Ciliwung River) */}
+        {/* Water Feature: Ciliwung River */}
         <path
-          d="M 320 0 C 300 80, 360 160, 310 240 C 270 300, 330 350, 340 380"
-          stroke="#0E3A5A"
+          d="M 315 0 C 300 70, 345 140, 310 220 C 280 280, 325 340, 335 370"
+          stroke="#D0DCE5"
           strokeWidth="6"
           fill="none"
-          opacity="0.6"
+          strokeLinecap="round"
         />
 
-        {/* Major District Badges */}
-        <text x="70" y="45" fill="#475569" fontSize="11" fontWeight="700">JAKARTA PUSAT</text>
-        <text x="210" y="85" fill="#64748B" fontSize="10" fontWeight="600">MONUMEN NASIONAL</text>
-        <text x="290" y="140" fill="#64748B" fontSize="10" fontWeight="600">BUNDARAN HI</text>
-        <text x="430" y="245" fill="#475569" fontSize="11" fontWeight="700">JAKARTA SELATAN</text>
-        <text x="480" y="345" fill="#64748B" fontSize="10" fontWeight="600">CILANDAK / MARGONDA</text>
+        {/* Major Thoroughfares */}
+        <path d="M 0 110 Q 300 90 640 130" stroke="#FFFFFF" strokeWidth="7" fill="none" />
+        <path d="M 0 110 Q 300 90 640 130" stroke="#DCD7CE" strokeWidth="1" fill="none" />
+
+        <path d="M 0 230 Q 320 210 640 250" stroke="#FFFFFF" strokeWidth="8" fill="none" />
+        <path d="M 0 230 Q 320 210 640 250" stroke="#DCD7CE" strokeWidth="1" fill="none" />
+
+        <path d="M 175 0 Q 235 200 195 370" stroke="#FFFFFF" strokeWidth="8" fill="none" />
+        <path d="M 175 0 Q 235 200 195 370" stroke="#DCD7CE" strokeWidth="1" fill="none" />
+
+        <path d="M 435 0 Q 395 180 455 370" stroke="#FFFFFF" strokeWidth="7" fill="none" />
+        <path d="M 435 0 Q 395 180 455 370" stroke="#DCD7CE" strokeWidth="1" fill="none" />
+
+        {/* District Labels */}
+        <text x="65" y="42" fill="#9C988F" fontSize="10" fontWeight="700" letterSpacing="0.05em">JAKARTA PUSAT</text>
+        <text x="200" y="80" fill="#78746B" fontSize="9" fontWeight="600">GAMBIR</text>
+        <text x="290" y="140" fill="#78746B" fontSize="9" fontWeight="600">THAMRIN / BUNDARAN HI</text>
+        <text x="440" y="240" fill="#9C988F" fontSize="10" fontWeight="700" letterSpacing="0.05em">JAKARTA SELATAN</text>
+        <text x="480" y="340" fill="#78746B" fontSize="9" fontWeight="600">MARGONDA / CILANDAK</text>
 
         {/* ACTIVE ROUTE (Polyline) */}
         <path
-          d="M 140 55 L 220 95 L 280 150 L 340 210 L 420 260 L 500 310"
-          stroke="#10B981"
-          strokeWidth="10"
+          d="M 130 60 L 210 105 L 280 155 L 350 215 L 425 265 L 505 315"
+          stroke="#C25327"
+          strokeWidth="6"
           strokeLinecap="round"
           strokeLinejoin="round"
-          opacity="0.25"
+          opacity="0.18"
         />
         <path
-          d="M 140 55 L 220 95 L 280 150 L 340 210 L 420 260 L 500 310"
-          stroke="#10B981"
-          strokeWidth="4"
+          d="M 130 60 L 210 105 L 280 155 L 350 215 L 425 265 L 505 315"
+          stroke="#C25327"
+          strokeWidth="3"
           strokeLinecap="round"
           strokeLinejoin="round"
-          strokeDasharray="8,6"
-          className="animate-dash"
         />
 
-        {/* PICKUP MARKER (Hotel) */}
-        <circle cx="140" cy="55" r="16" fill="#10B981" fillOpacity="0.2" />
-        <circle cx="140" cy="55" r="8" fill="#10B981" stroke="#ffffff" strokeWidth="2.5" />
-        <g transform="translate(140, 30)">
-          <rect x="-65" y="-14" width="130" height="20" rx="6" fill="#065F46" />
-          <text x="0" y="0" textAnchor="middle" fill="#ffffff" fontSize="10" fontWeight="700">
-            Hotel Borobudur
+        {/* PICKUP POINT */}
+        <circle cx="130" cy="60" r="12" fill="#2A6B48" fillOpacity="0.15" />
+        <circle cx="130" cy="60" r="5" fill="#2A6B48" stroke="#ffffff" strokeWidth="1.5" />
+        <g transform="translate(130, 36)">
+          <rect x="-52" y="-12" width="104" height="17" rx="3" fill="#1C1E21" />
+          <text x="0" y="0" textAnchor="middle" fill="#ffffff" fontSize="9" fontWeight="600">
+            {pickup?.name || 'Hotel Borobudur'}
           </text>
         </g>
 
-        {/* DELIVERY MARKER (Shelter) */}
-        <circle cx="500" cy="310" r="16" fill="#EF4444" fillOpacity="0.2" />
-        <circle cx="500" cy="310" r="8" fill="#EF4444" stroke="#ffffff" strokeWidth="2.5" />
-        <g transform="translate(500, 340)">
-          <rect x="-65" y="-4" width="130" height="20" rx="6" fill="#991B1B" />
-          <text x="0" y="10" textAnchor="middle" fill="#ffffff" fontSize="10" fontWeight="700">
-            Panti Asuhan An-Nur
+        {/* DELIVERY POINT */}
+        <circle cx="505" cy="315" r="12" fill="#B9382E" fillOpacity="0.15" />
+        <circle cx="505" cy="315" r="5" fill="#B9382E" stroke="#ffffff" strokeWidth="1.5" />
+        <g transform="translate(505, 345)">
+          <rect x="-56" y="-3" width="112" height="17" rx="3" fill="#1C1E21" />
+          <text x="0" y="9" textAnchor="middle" fill="#ffffff" fontSize="9" fontWeight="600">
+            {delivery?.name || 'Panti Asuhan An-Nur'}
           </text>
         </g>
 
-        {/* MOVING COURIER */}
+        {/* MOVING COURIER PIN */}
         <g transform={`translate(${courierPos.x}, ${courierPos.y})`}>
-          <circle r="18" fill="#F59E0B" fillOpacity="0.25" filter="url(#courierGlow)" />
-          <circle r="9" fill="#F59E0B" stroke="#ffffff" strokeWidth="2" />
-          <circle r="3.5" fill="#ffffff" />
-          <g transform="translate(0, -18)">
-            <rect x="-35" y="-12" width="70" height="16" rx="4" fill="#F59E0B" />
-            <text x="0" y="-1" textAnchor="middle" fill="#0F172A" fontSize="9" fontWeight="800">
+          <circle r="10" fill="#C07314" fillOpacity="0.2" />
+          <circle r="5" fill="#C07314" stroke="#ffffff" strokeWidth="1.5" />
+          <g transform="translate(0, -12)">
+            <rect x="-26" y="-10" width="52" height="14" rx="2" fill="#C07314" />
+            <text x="0" y="0" textAnchor="middle" fill="#FFFFFF" fontSize="8" fontWeight="700">
               COURIER
             </text>
           </g>
         </g>
       </svg>
 
-      {/* Map Control HUD Overlay */}
-      <div style={{ position: 'absolute', top: '16px', left: '16px', right: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', pointerEvents: 'none' }}>
-        <div style={{ display: 'flex', gap: '8px', pointerEvents: 'auto' }}>
-          <div style={{ background: 'rgba(15, 23, 42, 0.85)', backdropFilter: 'blur(8px)', padding: '6px 14px', borderRadius: '9999px', border: '1px solid rgba(16, 185, 129, 0.4)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#10B981', display: 'inline-block' }}></span>
-            <span style={{ fontSize: '12px', fontWeight: 700, color: '#A7F3D0' }}>
-              {isDelivered ? 'Delivery Complete' : `Active Route • ${distance} km total`}
+      {/* Top Map HUD Controls */}
+      <div 
+        style={{ 
+          position: 'absolute', 
+          top: '12px', 
+          left: '12px', 
+          right: '12px', 
+          display: 'flex', 
+          justifyContent: 'space-between', 
+          alignItems: 'center', 
+          pointerEvents: 'none' 
+        }}
+      >
+        <div style={{ display: 'flex', gap: '8px', pointerEvents: 'auto', flexWrap: 'wrap' }}>
+          <div 
+            style={{ 
+              backgroundColor: '#FFFFFF', 
+              padding: '4px 10px', 
+              borderRadius: '4px', 
+              border: '1px solid var(--border-subtle)', 
+              display: 'flex', 
+              alignItems: 'center', 
+              gap: '6px' 
+            }}
+          >
+            <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: 'var(--brand-forest)' }} />
+            <span style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--text-primary)' }}>
+              {isDelivered ? 'Trip Concluded' : `${distance} km total`}
             </span>
           </div>
 
-          <div style={{ background: 'rgba(15, 23, 42, 0.85)', backdropFilter: 'blur(8px)', padding: '6px 14px', borderRadius: '9999px', border: '1px solid rgba(245, 158, 11, 0.4)', display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <Navigation style={{ width: '13px', height: '13px', color: '#F59E0B' }} />
-            <span style={{ fontSize: '12px', fontWeight: 800, color: '#FDE68A' }}>
-              {isDelivered ? 'Handover Confirmed' : `ETA: ~${currentEta} mins`}
+          <div 
+            style={{ 
+              backgroundColor: '#FFFFFF', 
+              padding: '4px 10px', 
+              borderRadius: '4px', 
+              border: '1px solid var(--border-subtle)', 
+              display: 'flex', 
+              alignItems: 'center', 
+              gap: '5px' 
+            }}
+          >
+            <Navigation style={{ width: '11px', height: '11px', color: 'var(--brand-amber)' }} />
+            <span className="num" style={{ fontSize: '11.5px', fontWeight: 700, color: 'var(--text-primary)' }}>
+              {isDelivered ? 'Arrived' : `ETA ~${currentEta} min`}
             </span>
           </div>
         </div>
 
-        {/* Live Simulation Controls */}
-        <div style={{ display: 'flex', gap: '6px', pointerEvents: 'auto' }}>
+        {/* Simulation Controls */}
+        <div style={{ display: 'flex', gap: '4px', pointerEvents: 'auto' }}>
           <button
             onClick={() => setIsPlaying(!isPlaying)}
-            style={{ background: 'rgba(15, 23, 42, 0.85)', border: '1px solid rgba(255,255,255,0.2)', padding: '6px 12px', borderRadius: '8px', color: '#fff', fontSize: '11px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}
+            disabled={isDelivered}
+            style={{ 
+              backgroundColor: '#FFFFFF', 
+              border: '1px solid var(--border-subtle)', 
+              padding: '4px 8px', 
+              borderRadius: '4px', 
+              color: 'var(--text-secondary)', 
+              fontSize: '11px', 
+              fontWeight: 600, 
+              display: 'flex', 
+              alignItems: 'center', 
+              gap: '4px',
+              opacity: isDelivered ? 0.5 : 1,
+              cursor: isDelivered ? 'default' : 'pointer'
+            }}
           >
-            {isPlaying ? <Pause style={{ width: '12px', height: '12px' }} /> : <Play style={{ width: '12px', height: '12px' }} />}
-            {isPlaying ? 'Pause Sim' : 'Play Sim'}
+            {isPlaying && !isDelivered ? <Pause style={{ width: '10px', height: '10px' }} /> : <Play style={{ width: '10px', height: '10px' }} />}
+            <span>{isPlaying && !isDelivered ? 'Pause' : 'Play'}</span>
           </button>
           <button
             onClick={() => setProgress(0)}
-            style={{ background: 'rgba(15, 23, 42, 0.85)', border: '1px solid rgba(255,255,255,0.2)', padding: '6px 10px', borderRadius: '8px', color: '#fff', fontSize: '11px' }}
-            title="Reset courier position"
+            disabled={isDelivered}
+            style={{ 
+              backgroundColor: '#FFFFFF', 
+              border: '1px solid var(--border-subtle)', 
+              padding: '4px 6px', 
+              borderRadius: '4px', 
+              color: 'var(--text-secondary)', 
+              opacity: isDelivered ? 0.5 : 1,
+              cursor: isDelivered ? 'default' : 'pointer'
+            }}
+            title="Reset Courier"
           >
-            <RotateCcw style={{ width: '12px', height: '12px' }} />
+            <RotateCcw style={{ width: '10px', height: '10px' }} />
           </button>
         </div>
       </div>
 
       {/* Bottom Food Safety Window Bar */}
-      <div style={{ position: 'absolute', bottom: '12px', left: '16px', right: '16px', background: 'rgba(15, 23, 42, 0.9)', backdropFilter: 'blur(8px)', padding: '10px 16px', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.1)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <ShieldCheck style={{ width: '16px', height: '16px', color: '#10B981' }} />
-          <span style={{ fontSize: '12px', color: '#CBD5E1' }}>
-            Autonomous Route Dispatch: <strong style={{ color: '#fff' }}>Arrival strictly before expiration window (T_ETA &lt; T_exp)</strong>
+      <div 
+        style={{ 
+          position: 'absolute', 
+          bottom: '10px', 
+          left: '12px', 
+          right: '12px', 
+          backgroundColor: 'rgba(255, 255, 255, 0.95)', 
+          padding: '6px 12px', 
+          borderRadius: '4px', 
+          border: '1px solid var(--border-subtle)', 
+          display: 'flex', 
+          justifyContent: 'space-between', 
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: '6px'
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <ShieldCheck style={{ width: '14px', height: '14px', color: 'var(--brand-forest)' }} />
+          <span style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>
+            Route Window: <strong style={{ color: 'var(--text-primary)' }}>T_ETA &lt; T_exp</strong> (Perishable safety constraint satisfied)
           </span>
         </div>
-        <span style={{ fontSize: '11px', fontWeight: 600, color: '#F59E0B' }}>
-          OpenStreetMap & Mapbox Telemetry API
+        <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>
+          Mapbox & OpenStreetMap Telemetry
         </span>
       </div>
     </div>

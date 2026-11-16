@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Heart, ShieldCheck, Sparkles, Sliders, CheckCircle2, Clock, MapPin, Building, QrCode } from 'lucide-react';
+import { CheckCircle2 } from 'lucide-react';
 import DynamicQrCode from './DynamicQrCode';
 
 export default function ShelterPortal({ 
@@ -12,8 +12,7 @@ export default function ShelterPortal({
   const [vegetarian, setVegetarian] = useState(shelter?.requires_vegetarian ?? false);
   const [maxCapacity, setMaxCapacity] = useState(shelter?.max_capacity_servings ?? 50);
   const [isSaved, setIsSaved] = useState(false);
-  const [inputPin, setInputPin] = useState('');
-  const [verifyStatus, setVerifyStatus] = useState(null);
+  const [isVerified, setIsVerified] = useState(false);
 
   const handleSave = () => {
     setIsSaved(true);
@@ -27,125 +26,136 @@ export default function ShelterPortal({
     setTimeout(() => setIsSaved(false), 2000);
   };
 
-  const handlePinVerify = (e) => {
-    e.preventDefault();
-    if (inputPin === (shelter?.pin || '8492')) {
-      setVerifyStatus('success');
-      if (onVerifyHandover) onVerifyHandover();
-    } else {
-      setVerifyStatus('error');
-    }
+  const handleConfirmVerification = () => {
+    setIsVerified(true);
+    if (onVerifyHandover) onVerifyHandover();
+    setTimeout(() => setIsVerified(false), 2500);
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '28px', padding: '24px 0' }}>
+    <div>
       
-      {/* Top Banner */}
-      <div className="card card-hero" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
+      {/* Open Page Header */}
+      <div className="page-header">
         <div>
-          <span className="badge badge-success" style={{ marginBottom: '8px' }}>Beneficiary Shelter Portal</span>
-          <h1 style={{ fontSize: '26px', color: '#0F172A' }}>{shelter?.organization_name || 'Panti Asuhan An-Nur'}</h1>
-          <p style={{ fontSize: '13px', color: '#64748B' }}>
-            {shelter?.address} • Administrator: <strong>{shelter?.admin_name}</strong> • Phone: {shelter?.phone}
+          <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--brand-forest)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '4px' }}>
+            Shelter Beneficiary Portal
+          </div>
+          <h1 className="page-title">{shelter?.organization_name || 'Panti Asuhan An-Nur'}</h1>
+          <p className="page-subtitle">
+            {shelter?.address} &bull; Administrator: <strong>{shelter?.admin_name}</strong> &bull; {shelter?.phone}
           </p>
         </div>
-        <div style={{ display: 'flex', gap: '12px' }}>
-          <div style={{ background: '#FFFFFF', padding: '12px 18px', borderRadius: '12px', border: '1px solid #E2E8F0', textAlign: 'center' }}>
-            <span style={{ fontSize: '20px', fontWeight: 800, color: '#10B981' }}>{shelter?.current_occupants || 45}</span>
-            <p style={{ fontSize: '11px', color: '#64748B', fontWeight: 600 }}>Active Children/Elderly</p>
+
+        <div style={{ display: 'flex', gap: '20px', alignItems: 'center' }}>
+          <div>
+            <span className="num" style={{ fontSize: '20px', fontWeight: 700, color: 'var(--brand-forest)', display: 'block' }}>
+              {shelter?.current_occupants || 45}
+            </span>
+            <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Occupants</span>
           </div>
-          <div style={{ background: '#FFFFFF', padding: '12px 18px', borderRadius: '12px', border: '1px solid #E2E8F0', textAlign: 'center' }}>
-            <span style={{ fontSize: '20px', fontWeight: 800, color: '#E98256' }}>{maxCapacity}</span>
-            <p style={{ fontSize: '11px', color: '#64748B', fontWeight: 600 }}>Max Servings Cap</p>
+          <div style={{ width: '1px', height: '24px', backgroundColor: 'var(--border-subtle)' }} />
+          <div>
+            <span className="num" style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)', display: 'block' }}>
+              {maxCapacity}
+            </span>
+            <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Max Capacity</span>
           </div>
         </div>
       </div>
 
-      {/* Main 2-Column Grid */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.2fr)', gap: '24px' }}>
+      {/* Main 2-Column Working Area */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.2fr)', gap: '32px', marginBottom: '40px' }}>
         
-        {/* Left Column: Preferences & Custom Dietary Constraints */}
-        <div className="card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-            <div>
-              <h2 style={{ fontSize: '18px' }}>Dietary Constraints & Rules</h2>
-              <p style={{ fontSize: '12px', color: '#64748B' }}>Beneficiary Agent evaluates these constraints before claiming food batches</p>
-            </div>
-            <span className="badge badge-primary">Active Rules</span>
+        {/* Left: Preferences & Constraints */}
+        <div className="panel">
+          <div style={{ marginBottom: '20px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '12px' }}>
+            <h2 className="section-title">Intake Rules & Constraints</h2>
+            <p className="section-desc">Beneficiary agent only matches surplus meeting these specifications</p>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
             
-            {/* Halal Only Toggle */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px', background: '#F8FAFC', borderRadius: '12px', border: '1px solid #E2E8F0' }}>
+            {/* Halal Toggle */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>
-                <strong style={{ fontSize: '14px', color: '#0F172A', display: 'block' }}>Halal Only Requirement</strong>
-                <span style={{ fontSize: '12px', color: '#64748B' }}>Only accept 100% Halal certified food surplus</span>
+                <strong style={{ fontSize: '13.5px', color: 'var(--text-primary)', display: 'block' }}>Halal Requirement</strong>
+                <span style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>Restrict claiming strictly to certified halal items</span>
               </div>
               <button
                 type="button"
                 onClick={() => setHalalOnly(!halalOnly)}
+                aria-label="Toggle Halal Requirement"
                 style={{
-                  width: '48px',
-                  height: '26px',
-                  borderRadius: '9999px',
-                  background: halalOnly ? '#E98256' : '#CBD5E1',
+                  width: '40px',
+                  height: '22px',
+                  borderRadius: '11px',
+                  backgroundColor: halalOnly ? 'var(--brand-primary)' : 'var(--border-strong)',
                   position: 'relative',
-                  transition: 'all 0.2s ease',
-                  padding: '2px'
+                  transition: 'background-color 0.15s ease',
+                  padding: '2px',
+                  cursor: 'pointer'
                 }}
               >
                 <div style={{
-                  width: '22px',
-                  height: '22px',
+                  width: '18px',
+                  height: '18px',
                   borderRadius: '50%',
-                  background: '#FFFFFF',
-                  transform: halalOnly ? 'translateX(22px)' : 'translateX(0)',
-                  transition: 'all 0.2s ease',
-                  boxShadow: '0 1px 3px rgba(0,0,0,0.2)'
+                  backgroundColor: '#FFFFFF',
+                  transform: halalOnly ? 'translateX(18px)' : 'translateX(0)',
+                  transition: 'transform 0.15s ease',
+                  boxShadow: '0 1px 2px rgba(0,0,0,0.1)'
                 }} />
               </button>
             </div>
 
+            <div style={{ height: '1px', backgroundColor: 'var(--border-subtle)' }} />
+
             {/* Vegetarian Toggle */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px', background: '#F8FAFC', borderRadius: '12px', border: '1px solid #E2E8F0' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>
-                <strong style={{ fontSize: '14px', color: '#0F172A', display: 'block' }}>Vegetarian Only</strong>
-                <span style={{ fontSize: '12px', color: '#64748B' }}>Exclude any poultry, seafood, or meat dishes</span>
+                <strong style={{ fontSize: '13.5px', color: 'var(--text-primary)', display: 'block' }}>Vegetarian Only</strong>
+                <span style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>Exclude meat, seafood, and poultry</span>
               </div>
               <button
                 type="button"
                 onClick={() => setVegetarian(!vegetarian)}
+                aria-label="Toggle Vegetarian Only"
                 style={{
-                  width: '48px',
-                  height: '26px',
-                  borderRadius: '9999px',
-                  background: vegetarian ? '#E98256' : '#CBD5E1',
+                  width: '40px',
+                  height: '22px',
+                  borderRadius: '11px',
+                  backgroundColor: vegetarian ? 'var(--brand-primary)' : 'var(--border-strong)',
                   position: 'relative',
-                  transition: 'all 0.2s ease',
-                  padding: '2px'
+                  transition: 'background-color 0.15s ease',
+                  padding: '2px',
+                  cursor: 'pointer'
                 }}
               >
                 <div style={{
-                  width: '22px',
-                  height: '22px',
+                  width: '18px',
+                  height: '18px',
                   borderRadius: '50%',
-                  background: '#FFFFFF',
-                  transform: vegetarian ? 'translateX(22px)' : 'translateX(0)',
-                  transition: 'all 0.2s ease',
-                  boxShadow: '0 1px 3px rgba(0,0,0,0.2)'
+                  backgroundColor: '#FFFFFF',
+                  transform: vegetarian ? 'translateX(18px)' : 'translateX(0)',
+                  transition: 'transform 0.15s ease',
+                  boxShadow: '0 1px 2px rgba(0,0,0,0.1)'
                 }} />
               </button>
             </div>
 
-            {/* Max Intake Capacity Slider */}
-            <div style={{ padding: '14px', background: '#F8FAFC', borderRadius: '12px', border: '1px solid #E2E8F0' }}>
+            <div style={{ height: '1px', backgroundColor: 'var(--border-subtle)' }} />
+
+            {/* Capacity Slider */}
+            <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                 <div>
-                  <strong style={{ fontSize: '14px', color: '#0F172A', display: 'block' }}>Max Intake Capacity</strong>
-                  <span style={{ fontSize: '12px', color: '#64748B' }}>Prevents food over-allocation & waste</span>
+                  <strong style={{ fontSize: '13.5px', color: 'var(--text-primary)', display: 'block' }}>Intake Limit</strong>
+                  <span style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>Maximum portions shelter can safely store</span>
                 </div>
-                <span className="badge badge-amber" style={{ fontSize: '13px' }}>{maxCapacity} Servings</span>
+                <span className="num" style={{ fontSize: '13px', fontWeight: 700, color: 'var(--brand-primary)' }}>
+                  {maxCapacity} servings
+                </span>
               </div>
               <input
                 type="range"
@@ -154,134 +164,116 @@ export default function ShelterPortal({
                 step="5"
                 value={maxCapacity}
                 onChange={e => setMaxCapacity(parseInt(e.target.value))}
-                style={{ width: '100%', accentColor: '#E98256', cursor: 'pointer' }}
+                aria-label="Adjust max intake limit"
+                style={{ width: '100%', accentColor: 'var(--brand-primary)', cursor: 'pointer' }}
               />
             </div>
 
-            {/* Operating Hours */}
-            <div style={{ padding: '14px', background: '#F8FAFC', borderRadius: '12px', border: '1px solid #E2E8F0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div style={{ height: '1px', backgroundColor: 'var(--border-subtle)' }} />
+
+            {/* Hours */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>
-                <strong style={{ fontSize: '14px', color: '#0F172A', display: 'block' }}>Receiving Hours</strong>
-                <span style={{ fontSize: '12px', color: '#64748B' }}>Safe window for courier arrivals</span>
+                <strong style={{ fontSize: '13.5px', color: 'var(--text-primary)', display: 'block' }}>Receiving Window</strong>
+                <span style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>Designated hours for courier arrival</span>
               </div>
-              <span style={{ fontSize: '13px', fontWeight: 700, color: '#334155' }}>
+              <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>
                 {shelter?.operating_hours || '08:00 - 20:00'}
               </span>
             </div>
 
             <button
               onClick={handleSave}
-              className="btn btn-primary"
-              style={{ width: '100%', padding: '12px', fontSize: '14px' }}
+              className="btn btn-secondary"
+              style={{ width: '100%', padding: '9px', fontSize: '13px', marginTop: '6px' }}
             >
-              {isSaved ? '✔ Rules Saved to Database' : 'Update & Lock Constraints'}
+              {isSaved ? 'Rules Saved' : 'Save Rules'}
             </button>
           </div>
         </div>
 
-        {/* Right Column: AI Auto-Claimed Batches & Handover Verification */}
+        {/* Right: Active Allocations & Handover */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
           
-          {/* AI Claimed Batches Card */}
-          <div className="card">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Sparkles style={{ width: '18px', height: '18px', color: '#E98256' }} />
-                <h2 style={{ fontSize: '18px' }}>AI Autonomous Claimed Batches</h2>
-              </div>
-              <span className="badge badge-success">Zero Manual Effort</span>
+          {/* Claimed Batch */}
+          <div>
+            <div style={{ marginBottom: '14px' }}>
+              <h2 className="section-title">Assigned Food Allocation</h2>
+              <p className="section-desc">Batches matched automatically to shelter requirements</p>
             </div>
 
-            <p style={{ fontSize: '12px', color: '#64748B', marginBottom: '16px' }}>
-              The Beneficiary Agent evaluates donor listings 24/7 and automatically claims optimal batches that match shelter capacity & rules.
-            </p>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              {claimedBatches && claimedBatches.length > 0 ? (
-                claimedBatches.map((batch, i) => (
-                  <div
-                    key={i}
-                    style={{
-                      background: '#FFF8F0',
-                      border: '1px solid #F8D9C4',
-                      borderRadius: '12px',
-                      padding: '16px',
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      gap: '12px'
-                    }}
-                  >
-                    <div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                        <span style={{ fontSize: '15px', fontWeight: 800, color: '#0F172A' }}>
-                          {batch.food_title || batch.title}
-                        </span>
-                        <span className="badge badge-success" style={{ fontSize: '9px' }}>
-                          CLAIMED AUTOMATICALLY
-                        </span>
-                      </div>
-                      <p style={{ fontSize: '12px', color: '#64748B' }}>
-                        Donor: <strong>{batch.donor || batch.hotel_name || 'Hotel Borobudur'}</strong> • {batch.weight_kg || 15.4} kg ({batch.portion_count || batch.portions || 30} portions)
-                      </p>
-                    </div>
-
-                    <div style={{ textAlign: 'right', shrink: 0 }}>
-                      <span className="badge badge-amber" style={{ fontSize: '11px' }}>
-                        En Route (~18 min)
-                      </span>
-                    </div>
+            {claimedBatches && claimedBatches.length > 0 ? (
+              claimedBatches.map((batch, i) => (
+                <div
+                  key={i}
+                  style={{
+                    backgroundColor: 'var(--surface)',
+                    border: '1px solid var(--border-subtle)',
+                    borderLeft: '3px solid var(--brand-forest)',
+                    borderRadius: '8px',
+                    padding: '16px',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: '12px',
+                    flexWrap: 'wrap'
+                  }}
+                >
+                  <div>
+                    <strong style={{ fontSize: '14.5px', color: 'var(--text-primary)', display: 'block', marginBottom: '2px' }}>
+                      {batch.food_title || batch.title}
+                    </strong>
+                    <p style={{ fontSize: '12.5px', color: 'var(--text-secondary)' }}>
+                      Donor: <strong>{batch.donor || batch.hotel_name || 'Hotel Borobudur'}</strong> &bull; <span className="num">{batch.weight_kg || 15.4} kg</span> ({batch.portion_count || batch.portions || 30} portions)
+                    </p>
                   </div>
-                ))
-              ) : (
-                <div style={{ padding: '24px', textAlign: 'center', background: '#F8FAFC', borderRadius: '12px', color: '#64748B', fontSize: '13px' }}>
-                  Beneficiary Agent actively monitoring live donor feeds...
+
+                  <span className="status-pill status-pill-matched">
+                    En Route (~18 min)
+                  </span>
                 </div>
-              )}
-            </div>
+              ))
+            ) : (
+              <div style={{ padding: '24px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px', backgroundColor: 'var(--surface)', border: '1px solid var(--border-subtle)', borderRadius: '8px' }}>
+                No active incoming batch. Monitoring surplus listings...
+              </div>
+            )}
           </div>
 
-          {/* Secure Handover Verification Card */}
-          <div className="card" style={{ background: '#FFFFFF' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <ShieldCheck style={{ width: '18px', height: '18px', color: '#10B981' }} />
-                <h2 style={{ fontSize: '18px' }}>Secure Handover & Digital Handshake</h2>
-              </div>
-              <span className="badge badge-amber">Dual Verification</span>
+          {/* Handover Verification */}
+          <div className="panel">
+            <div style={{ marginBottom: '14px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '10px' }}>
+              <h2 className="section-title">Courier Handover Verification</h2>
+              <p className="section-desc">Present code or share the 4-digit PIN to release the delivery</p>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '24px', alignItems: 'center' }}>
-              {/* Dynamic QR Code */}
-              <div style={{ textAlign: 'center' }}>
-                <DynamicQrCode value={`REPLATE-${shelter?.pin || '8492'}`} size={130} />
-                <span style={{ fontSize: '10px', color: '#64748B', display: 'block', marginTop: '6px' }}>
-                  Dynamic Encrypted QR
-                </span>
+            <div style={{ display: 'flex', gap: '24px', alignItems: 'center', flexWrap: 'wrap' }}>
+              <div>
+                <DynamicQrCode value={`REPLATE-${shelter?.pin || '8492'}`} size={110} />
               </div>
 
-              {/* 4-digit PIN & Verify Form */}
-              <div>
-                <p style={{ fontSize: '13px', color: '#475569', marginBottom: '12px' }}>
-                  Share this 4-digit PIN with the arriving courier to confirm physical food handover:
-                </p>
+              <div style={{ flex: 1, minWidth: '180px' }}>
+                <span style={{ fontSize: '12px', color: 'var(--text-muted)', display: 'block', marginBottom: '6px' }}>
+                  Verification PIN
+                </span>
 
-                <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
+                <div style={{ display: 'flex', gap: '6px', marginBottom: '14px' }}>
                   {(shelter?.pin || '8492').split('').map((digit, idx) => (
                     <div
                       key={idx}
+                      className="num"
                       style={{
-                        width: '42px',
-                        height: '48px',
-                        borderRadius: '10px',
-                        background: '#F1F5F9',
-                        border: '2px solid #CBD5E1',
+                        width: '34px',
+                        height: '40px',
+                        borderRadius: '4px',
+                        backgroundColor: 'var(--surface-subtle)',
+                        border: '1px solid var(--border-strong)',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        fontSize: '22px',
-                        fontWeight: 900,
-                        color: '#0F172A'
+                        fontSize: '18px',
+                        fontWeight: 700,
+                        color: 'var(--text-primary)'
                       }}
                     >
                       {digit}
@@ -290,12 +282,12 @@ export default function ShelterPortal({
                 </div>
 
                 <button
-                  onClick={onVerifyHandover}
-                  className="btn btn-success"
-                  style={{ padding: '10px 18px', fontSize: '13px' }}
+                  onClick={handleConfirmVerification}
+                  className="btn btn-forest"
+                  style={{ padding: '8px 14px', fontSize: '12.5px' }}
                 >
-                  <CheckCircle2 style={{ width: '16px', height: '16px' }} />
-                  <span>Confirm Handover Received</span>
+                  <CheckCircle2 style={{ width: '14px', height: '14px' }} />
+                  <span>{isVerified ? 'Handover Confirmed' : 'Confirm Handover Received'}</span>
                 </button>
               </div>
             </div>

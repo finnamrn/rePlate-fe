@@ -5,6 +5,8 @@ import ShelterPortal from './components/ShelterPortal';
 import CourierPortal from './components/CourierPortal';
 import ImpactDashboard from './components/ImpactDashboard';
 import ProjectSpecsModal from './components/ProjectSpecsModal';
+import AuthModal from './components/AuthModal';
+import { getStoredUser, clearStoredSession } from './services/auth';
 import { 
   INITIAL_HOTELS, 
   INITIAL_BENEFICIARIES, 
@@ -15,6 +17,10 @@ import {
 import confetti from 'canvas-confetti';
 
 export default function App() {
+  const [currentUser, setCurrentUser] = useState(() => getStoredUser());
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [authModalMode, setAuthModalMode] = useState('login');
+
   const [activePortal, setActivePortal] = useState('donor');
   const [selectedHotel, setSelectedHotel] = useState(INITIAL_HOTELS[0]);
   const [selectedShelter, setSelectedShelter] = useState(INITIAL_BENEFICIARIES[0]);
@@ -31,7 +37,7 @@ export default function App() {
     }
   ]);
 
-  // AI Negotiation State
+  // AI Simulation State
   const [isAiNegotiating, setIsAiNegotiating] = useState(false);
   const [aiStep, setAiStep] = useState(5);
   const [isSpecsOpen, setIsSpecsOpen] = useState(false);
@@ -91,11 +97,11 @@ export default function App() {
         eta_mins: 18
       });
 
-      confetti({ particleCount: 60, spread: 60, origin: { y: 0.5 } });
+      confetti({ particleCount: 40, spread: 50, origin: { y: 0.5 } });
     }, 2800);
   };
 
-  const handleCompleteDelivery = (dispatchId) => {
+  const handleCompleteDelivery = (_dispatchId) => {
     setDispatch(prev => ({
       ...prev,
       delivery_status: 'Delivered',
@@ -118,10 +124,42 @@ export default function App() {
     }));
   };
 
+  const handleOpenAuthModal = (mode = 'login') => {
+    setAuthModalMode(mode);
+    setIsAuthModalOpen(true);
+  };
+
+  const handleAuthSuccess = (user) => {
+    setCurrentUser(user);
+    // Switch active portal to match user's role
+    if (user.role === 'donor') {
+      setActivePortal('donor');
+      const foundHotel = INITIAL_HOTELS.find(h => 
+        h.name.toLowerCase().includes((user.organization_name || '').toLowerCase()) ||
+        (user.organization_name || '').toLowerCase().includes(h.name.toLowerCase())
+      );
+      if (foundHotel) setSelectedHotel(foundHotel);
+    } else if (user.role === 'shelter') {
+      setActivePortal('shelter');
+      const foundShelter = INITIAL_BENEFICIARIES.find(b => 
+        b.organization_name.toLowerCase().includes((user.organization_name || '').toLowerCase()) ||
+        (user.organization_name || '').toLowerCase().includes(b.organization_name.toLowerCase())
+      );
+      if (foundShelter) setSelectedShelter(foundShelter);
+    } else if (user.role === 'courier') {
+      setActivePortal('courier');
+    }
+  };
+
+  const handleLogout = () => {
+    clearStoredSession();
+    setCurrentUser(null);
+  };
+
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: '#F8FAFC' }}>
+    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', backgroundColor: 'var(--bg-page)' }}>
       
-      {/* Top Main Navigation Bar */}
+      {/* Quiet Top Navigation */}
       <Navbar
         activePortal={activePortal}
         setActivePortal={setActivePortal}
@@ -129,10 +167,13 @@ export default function App() {
         setSelectedHotel={setSelectedHotel}
         onTriggerAiDemo={() => handleTriggerAiDemo()}
         onOpenSpecs={() => setIsSpecsOpen(true)}
+        currentUser={currentUser}
+        onOpenAuthModal={handleOpenAuthModal}
+        onLogout={handleLogout}
       />
 
-      {/* Main Content Area */}
-      <main className="app-container" style={{ flex: 1, paddingBottom: '40px' }}>
+      {/* Main Working Surface */}
+      <main className="app-container" style={{ flex: 1, paddingBottom: '48px' }}>
         {activePortal === 'donor' && (
           <DonorPortal
             hotel={selectedHotel}
@@ -168,18 +209,30 @@ export default function App() {
         )}
       </main>
 
-      {/* Footer */}
-      <footer style={{ background: '#FFFFFF', borderTop: '1px solid #E2E8F0', padding: '20px 0', textAlign: 'center', fontSize: '12px', color: '#64748B' }}>
-        <div className="app-container" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
-          <span><strong>rePlate</strong> — Autonomous Multi-Agent Food Surplus Redistribution System</span>
-          <span>Universitas Indonesia • Group 12 • 2026</span>
+      {/* Clean Editorial Footer */}
+      <footer style={{ backgroundColor: 'transparent', borderTop: '1px solid var(--border-subtle)', padding: '24px 0', fontSize: '12px', color: 'var(--text-muted)' }}>
+        <div className="app-container" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+          <div>
+            <strong style={{ color: 'var(--text-primary)' }}>rePlate</strong> &mdash; Food Surplus Redistribution Platform
+          </div>
+          <div>
+            Universitas Indonesia &bull; Fakultas Teknik &bull; Group 12 (2026)
+          </div>
         </div>
       </footer>
 
-      {/* Project Specs & MoU Modal */}
+      {/* Specs & MoU Modal */}
       <ProjectSpecsModal
         isOpen={isSpecsOpen}
         onClose={() => setIsSpecsOpen(false)}
+      />
+
+      {/* Login & Sign Up Modal */}
+      <AuthModal
+        isOpen={isAuthModalOpen}
+        initialMode={authModalMode}
+        onClose={() => setIsAuthModalOpen(false)}
+        onAuthSuccess={handleAuthSuccess}
       />
 
     </div>

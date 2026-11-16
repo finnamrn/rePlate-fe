@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Truck, Navigation, MapPin, CheckCircle2, ChevronRight, Phone, Clock, AlertTriangle, ShieldCheck } from 'lucide-react';
+import { ShieldCheck, CheckCircle2, ArrowRight } from 'lucide-react';
 import InteractiveMap from './InteractiveMap';
 import confetti from 'canvas-confetti';
 
@@ -9,12 +9,13 @@ export default function CourierPortal({
 }) {
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState(false);
+  const [swipeProgress, setSwipeProgress] = useState(0);
   const isDelivered = dispatch?.delivery_status === 'Delivered';
 
-  const handleVerify = (e) => {
+  const handleVerifyPin = (e) => {
     e.preventDefault();
     if (pinInput.trim() === (dispatch?.qr_code_pin || '8492')) {
-      confetti({ particleCount: 100, spread: 80, origin: { y: 0.6 } });
+      confetti({ particleCount: 70, spread: 60, origin: { y: 0.6 } });
       setPinError(false);
       if (onCompleteDelivery) onCompleteDelivery(dispatch?.id);
     } else {
@@ -23,46 +24,63 @@ export default function CourierPortal({
   };
 
   const handleDirectComplete = () => {
-    confetti({ particleCount: 100, spread: 80, origin: { y: 0.6 } });
+    confetti({ particleCount: 70, spread: 60, origin: { y: 0.6 } });
     if (onCompleteDelivery) onCompleteDelivery(dispatch?.id);
   };
 
+  const handleSwipeChange = (e) => {
+    const val = parseInt(e.target.value, 10);
+    setSwipeProgress(val);
+    if (val >= 90) {
+      setSwipeProgress(100);
+      handleDirectComplete();
+    }
+  };
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '28px', padding: '24px 0' }}>
+    <div>
       
-      {/* Top Banner */}
-      <div className="card card-hero" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
+      {/* Open Page Header */}
+      <div className="page-header">
         <div>
-          <span className="badge badge-amber" style={{ marginBottom: '8px' }}>Logistics & Dynamic Dispatch Portal</span>
-          <h1 style={{ fontSize: '26px', color: '#0F172A' }}>Active Route & Fleet Telemetry</h1>
-          <p style={{ fontSize: '13px', color: '#64748B' }}>
-            Courier: <strong>{dispatch?.courier_name}</strong> • Vehicle: {dispatch?.vehicle} • Contact: {dispatch?.courier_phone}
+          <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--brand-amber)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '4px' }}>
+            Logistics & Dynamic Routing
+          </div>
+          <h1 className="page-title">Active Dispatch Route</h1>
+          <p className="page-subtitle">
+            Courier: <strong>{dispatch?.courier_name}</strong> &bull; {dispatch?.vehicle} &bull; {dispatch?.courier_phone}
           </p>
         </div>
-        <div style={{ display: 'flex', gap: '12px' }}>
-          <div style={{ background: '#FFFFFF', padding: '12px 18px', borderRadius: '12px', border: '1px solid #E2E8F0', textAlign: 'center' }}>
-            <span style={{ fontSize: '20px', fontWeight: 800, color: '#10B981' }}>{dispatch?.distance_km} km</span>
-            <p style={{ fontSize: '11px', color: '#64748B', fontWeight: 600 }}>Total Trip Distance</p>
+
+        <div style={{ display: 'flex', gap: '20px', alignItems: 'center' }}>
+          <div>
+            <span className="num" style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)', display: 'block' }}>
+              {dispatch?.distance_km} km
+            </span>
+            <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Trip Distance</span>
           </div>
-          <div style={{ background: '#FFFFFF', padding: '12px 18px', borderRadius: '12px', border: '1px solid #E2E8F0', textAlign: 'center' }}>
-            <span style={{ fontSize: '20px', fontWeight: 800, color: '#E98256' }}>{isDelivered ? '0' : dispatch?.eta_mins} min</span>
-            <p style={{ fontSize: '11px', color: '#64748B', fontWeight: 600 }}>Estimated Arrival</p>
+          <div style={{ width: '1px', height: '24px', backgroundColor: 'var(--border-subtle)' }} />
+          <div>
+            <span className="num" style={{ fontSize: '20px', fontWeight: 700, color: isDelivered ? 'var(--brand-forest)' : 'var(--brand-primary)', display: 'block' }}>
+              {isDelivered ? 'Arrived' : `${dispatch?.eta_mins} min`}
+            </span>
+            <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Estimated Arrival</span>
           </div>
         </div>
       </div>
 
-      {/* Main Grid: Interactive Map on Left, Dispatch Details & Handover on Right */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.4fr) minmax(0, 1fr)', gap: '24px' }}>
+      {/* Main 2-Column Grid */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.4fr) minmax(0, 1fr)', gap: '32px', marginBottom: '40px' }}>
         
-        {/* Left Column: Interactive Jakarta Map */}
-        <div className="card" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        {/* Left Column: Map & Waypoints */}
+        <div>
+          <div style={{ marginBottom: '14px', display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
             <div>
-              <h2 style={{ fontSize: '18px' }}>Real-Time Navigation & Telemetry</h2>
-              <p style={{ fontSize: '12px', color: '#64748B' }}>Powered by OpenStreetMap & Mapbox live traffic routing</p>
+              <h2 className="section-title">Telemetry & Street Route</h2>
+              <p className="section-desc">Jakarta Central to South Corridor via Thamrin & Kuningan</p>
             </div>
-            <span className={`badge ${isDelivered ? 'badge-blue' : 'badge-success'}`}>
-              {isDelivered ? 'Delivery Finalized' : 'Live GPS Tracking'}
+            <span className={`status-pill ${isDelivered ? 'status-pill-neutral' : 'status-pill-matched'}`}>
+              {isDelivered ? 'Completed' : 'En Route'}
             </span>
           </div>
 
@@ -74,115 +92,150 @@ export default function CourierPortal({
             isDelivered={isDelivered}
           />
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginTop: '4px' }}>
-            <div style={{ background: '#F8FAFC', padding: '14px', borderRadius: '12px', border: '1px solid #E2E8F0' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#10B981' }}></span>
-                <span style={{ fontSize: '11px', fontWeight: 800, color: '#64748B', textTransform: 'uppercase' }}>Pickup Origin</span>
+          {/* Waypoints below map (clean typography, no heavy card border) */}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px', marginTop: '18px', paddingTop: '16px', borderTop: '1px solid var(--border-subtle)' }}>
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
+                <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: 'var(--brand-forest)' }} />
+                <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                  Pickup
+                </span>
               </div>
-              <strong style={{ fontSize: '14px', color: '#0F172A', display: 'block' }}>{dispatch?.pickup?.name}</strong>
-              <p style={{ fontSize: '12px', color: '#64748B' }}>{dispatch?.pickup?.address}</p>
-              <p style={{ fontSize: '11px', color: '#334155', marginTop: '4px' }}>Contact: {dispatch?.pickup?.contact}</p>
+              <strong style={{ fontSize: '14px', color: 'var(--text-primary)', display: 'block' }}>{dispatch?.pickup?.name}</strong>
+              <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '2px' }}>{dispatch?.pickup?.address}</p>
+              <p style={{ fontSize: '11.5px', color: 'var(--text-muted)', marginTop: '2px' }}>{dispatch?.pickup?.contact}</p>
             </div>
 
-            <div style={{ background: '#F8FAFC', padding: '14px', borderRadius: '12px', border: '1px solid #E2E8F0' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#EF4444' }}></span>
-                <span style={{ fontSize: '11px', fontWeight: 800, color: '#64748B', textTransform: 'uppercase' }}>Delivery Dropoff</span>
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
+                <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: 'var(--brand-danger)' }} />
+                <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                  Dropoff
+                </span>
               </div>
-              <strong style={{ fontSize: '14px', color: '#0F172A', display: 'block' }}>{dispatch?.delivery?.name}</strong>
-              <p style={{ fontSize: '12px', color: '#64748B' }}>{dispatch?.delivery?.address}</p>
-              <p style={{ fontSize: '11px', color: '#334155', marginTop: '4px' }}>Contact: {dispatch?.delivery?.contact}</p>
+              <strong style={{ fontSize: '14px', color: 'var(--text-primary)', display: 'block' }}>{dispatch?.delivery?.name}</strong>
+              <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '2px' }}>{dispatch?.delivery?.address}</p>
+              <p style={{ fontSize: '11.5px', color: 'var(--text-muted)', marginTop: '2px' }}>{dispatch?.delivery?.contact}</p>
             </div>
           </div>
         </div>
 
-        {/* Right Column: Dispatch Manifest & Verification Action */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+        {/* Right Column: Manifest & Verification */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
           
-          {/* Dispatch Manifest Card */}
-          <div className="card">
-            <h2 style={{ fontSize: '18px', marginBottom: '14px' }}>Food Batch Manifest</h2>
-            
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              <div style={{ padding: '14px', background: '#FFF8F0', borderRadius: '12px', border: '1px solid #F8D9C4' }}>
-                <span style={{ fontSize: '11px', fontWeight: 800, color: '#C25424', textTransform: 'uppercase' }}>Consignment</span>
-                <strong style={{ fontSize: '16px', color: '#0F172A', display: 'block', margin: '4px 0' }}>
-                  {dispatch?.food_item}
-                </strong>
-                <p style={{ fontSize: '13px', color: '#64748B' }}>
-                  Total Consignment Weight: <strong style={{ color: '#E98256' }}>{dispatch?.weight_kg} kg</strong>
-                </p>
-              </div>
+          {/* Manifest */}
+          <div className="panel">
+            <div style={{ marginBottom: '14px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '10px' }}>
+              <h2 className="section-title">Consignment Details</h2>
+              <p className="section-desc">Food safety and batch specifications</p>
+            </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '12px 14px', background: '#ECFDF5', borderRadius: '12px', border: '1px solid #A7F3D0' }}>
-                <ShieldCheck style={{ width: '20px', height: '20px', color: '#059669', shrink: 0 }} />
-                <div>
-                  <strong style={{ fontSize: '12px', color: '#065F46', display: 'block' }}>Food Safety Certified</strong>
-                  <span style={{ fontSize: '11px', color: '#047857' }}>
-                    Strict 4-hour shelf life rule verified. Food temperature remains stable.
-                  </span>
-                </div>
-              </div>
+            <div style={{ marginBottom: '14px' }}>
+              <strong style={{ fontSize: '15px', color: 'var(--text-primary)', display: 'block' }}>
+                {dispatch?.food_item}
+              </strong>
+              <span className="num" style={{ fontSize: '13px', color: 'var(--text-secondary)', marginTop: '2px', display: 'block' }}>
+                Weight: <strong>{dispatch?.weight_kg} kg</strong>
+              </span>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 10px', backgroundColor: 'var(--brand-forest-soft)', borderRadius: '6px', border: '1px solid var(--brand-forest-line)' }}>
+              <ShieldCheck style={{ width: '16px', height: '16px', color: 'var(--brand-forest)', flexShrink: 0 }} />
+              <span style={{ fontSize: '12px', color: 'var(--brand-forest)' }}>
+                Food safety verified: strictly under 4-hour shelf-life limit
+              </span>
             </div>
           </div>
 
-          {/* Delivery Completion & Verification Card */}
-          <div className="card">
-            <h2 style={{ fontSize: '18px', marginBottom: '12px' }}>Handover Completion</h2>
-            <p style={{ fontSize: '12px', color: '#64748B', marginBottom: '16px' }}>
-              Enter the shelter's 4-digit verification PIN (or tap Complete) to release batch records.
-            </p>
+          {/* Handover Completion Panel */}
+          <div className="panel">
+            <div style={{ marginBottom: '16px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '10px' }}>
+              <h2 className="section-title">Handover Confirmation</h2>
+              <p className="section-desc">Swipe to complete or enter beneficiary PIN</p>
+            </div>
 
             {isDelivered ? (
-              <div style={{ padding: '18px', background: '#ECFDF5', borderRadius: '12px', border: '1px solid #A7F3D0', textAlign: 'center' }}>
-                <CheckCircle2 style={{ width: '32px', height: '32px', color: '#059669', margin: '0 auto 8px' }} />
-                <strong style={{ fontSize: '16px', color: '#065F46', display: 'block' }}>
-                  Delivery Successfully Completed!
+              <div style={{ padding: '16px', backgroundColor: 'var(--brand-forest-soft)', borderRadius: '6px', border: '1px solid var(--brand-forest-line)', textAlign: 'center' }}>
+                <CheckCircle2 style={{ width: '24px', height: '24px', color: 'var(--brand-forest)', margin: '0 auto 6px' }} />
+                <strong style={{ fontSize: '14.5px', color: 'var(--brand-forest)', display: 'block' }}>
+                  Trip Finalized
                 </strong>
-                <p style={{ fontSize: '12px', color: '#047857', marginTop: '4px' }}>
-                  Handover verified with PIN {dispatch?.qr_code_pin || '8492'}. ESG metrics updated.
+                <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '2px' }}>
+                  Verified with PIN {dispatch?.qr_code_pin || '8492'}. Impact records updated.
                 </p>
               </div>
             ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                <form onSubmit={handleVerify} style={{ display: 'flex', gap: '8px' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                
+                {/* Swipe to Complete Slider */}
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                    <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-primary)' }}>
+                      Swipe to finalize trip
+                    </span>
+                    <span className="num" style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                      {swipeProgress}%
+                    </span>
+                  </div>
+
+                  <div className="swipe-track">
+                    <div className="swipe-fill" style={{ width: `${swipeProgress}%` }} />
+                    <span className="swipe-label">Swipe to Complete &rarr;</span>
+                    <input
+                      type="range"
+                      min="0"
+                      max="100"
+                      value={swipeProgress}
+                      onChange={handleSwipeChange}
+                      aria-label="Swipe to complete trip"
+                      style={{
+                        position: 'absolute',
+                        inset: 0,
+                        opacity: 0,
+                        cursor: 'ew-resize',
+                        zIndex: 3,
+                        width: '100%',
+                        height: '100%'
+                      }}
+                    />
+                    <div 
+                      className="swipe-thumb"
+                      style={{ left: `calc(${swipeProgress * 0.86}% + 4px)` }}
+                    >
+                      <ArrowRight style={{ width: '15px', height: '15px' }} />
+                    </div>
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <div style={{ flex: 1, height: '1px', backgroundColor: 'var(--border-subtle)' }} />
+                  <span style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                    Or enter PIN
+                  </span>
+                  <div style={{ flex: 1, height: '1px', backgroundColor: 'var(--border-subtle)' }} />
+                </div>
+
+                {/* 4-digit PIN fallback */}
+                <form onSubmit={handleVerifyPin} style={{ display: 'flex', gap: '8px' }}>
                   <input
                     type="text"
                     maxLength={4}
-                    placeholder="Enter 4-digit PIN (e.g. 8492)"
-                    className="form-input"
+                    placeholder="4-digit PIN (8492)"
+                    className="form-control num"
                     value={pinInput}
                     onChange={e => setPinInput(e.target.value)}
-                    style={{ letterSpacing: '0.2em', fontWeight: 800, textAlign: 'center', fontSize: '16px' }}
+                    style={{ letterSpacing: '0.15em', fontWeight: 700, textAlign: 'center', fontSize: '14px' }}
                   />
-                  <button type="submit" className="btn btn-primary" style={{ shrink: 0 }}>
-                    Verify PIN
+                  <button type="submit" className="btn btn-primary" style={{ flexShrink: 0 }}>
+                    Verify
                   </button>
                 </form>
 
                 {pinError && (
-                  <span style={{ fontSize: '12px', color: '#EF4444', fontWeight: 600 }}>
-                    Incorrect PIN. Please use {dispatch?.qr_code_pin || '8492'}.
+                  <span style={{ fontSize: '12px', color: 'var(--brand-danger)' }}>
+                    Incorrect PIN. Expected {dispatch?.qr_code_pin || '8492'}.
                   </span>
                 )}
-
-                <div style={{ textAlign: 'center', position: 'relative', margin: '4px 0' }}>
-                  <span style={{ fontSize: '11px', color: '#94A3B8', background: '#fff', padding: '0 8px', position: 'relative', zIndex: 1 }}>
-                    OR 1-CLICK VERIFICATION
-                  </span>
-                  <div style={{ position: 'absolute', top: '50%', left: 0, right: 0, height: '1px', background: '#E2E8F0' }}></div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={handleDirectComplete}
-                  className="btn btn-success"
-                  style={{ width: '100%', padding: '12px', fontSize: '14px' }}
-                >
-                  <CheckCircle2 style={{ width: '18px', height: '18px' }} />
-                  <span>Instant Handover Confirmation</span>
-                </button>
               </div>
             )}
           </div>
