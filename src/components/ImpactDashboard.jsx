@@ -1,212 +1,182 @@
 import React, { useState } from 'react';
-import { Award, ArrowUpRight } from 'lucide-react';
+import { Info } from 'lucide-react';
 
-export default function ImpactDashboard({ 
-  metrics, 
-  hotelName = 'Hotel Borobudur Jakarta',
-  onOpenCsrReport 
-}) {
-  const [activeMetric, setActiveMetric] = useState('kg');
+export default function ImpactDashboard({ metrics, hotelName }) {
+  const [chartMetric, setChartMetric] = useState('kg');
 
-  const maxVal = Math.max(...metrics.weekly_savings.map(d => d[activeMetric]));
-  const minVal = Math.min(...metrics.weekly_savings.map(d => d[activeMetric]));
+  const totalKg = Number(metrics?.total_food_saved_kg || 0);
+  const totalMeals = Number(metrics?.total_meals_served || 0);
+  const co2Kg = Number(metrics?.co2_avoided_kg || 0);
+  const co2Tons = (co2Kg / 1000).toFixed(3);
+  const treeSeedlings = Math.round(co2Kg / 21.77);
+  const weeklyData = Array.isArray(metrics?.weekly_savings) ? metrics.weekly_savings : [];
 
-  // SVG points calculation for smooth trend line
-  const points = metrics.weekly_savings.map((d, i) => {
-    const x = 40 + (i * (560 / (metrics.weekly_savings.length - 1)));
-    const yRange = maxVal - minVal || 1;
-    const y = 160 - ((d[activeMetric] - minVal) / yRange) * 110;
-    return { x, y, val: d[activeMetric], day: d.day };
-  });
+  if (totalKg <= 0) {
+    return (
+      <div>
+        <div className="page-header">
+          <div>
+            <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--brand-forest)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '4px' }}>
+              ESG &amp; Sustainability Reporting
+            </div>
+            <h1 className="page-title">{hotelName} &mdash; Impact Analytics</h1>
+            <p className="page-subtitle">Real-time environmental metrics computed from matched &amp; rescued surplus batches</p>
+          </div>
+        </div>
 
-  const pathD = points.reduce((acc, p, i) => {
-    return i === 0 ? `M ${p.x} ${p.y}` : `${acc} L ${p.x} ${p.y}`;
-  }, '');
+        <div className="panel" style={{ padding: '40px 24px', textAlign: 'center' }}>
+          <h2 className="section-title" style={{ marginBottom: '6px' }}>No Rescued Food Batches Yet</h2>
+          <p className="section-desc" style={{ maxWidth: '480px', margin: '0 auto' }}>
+            Impact analytics, landfill $\text{CO}_2$ abatement, tree seedling equivalency, and daily trend charts will appear automatically once at least one surplus batch is matched to a beneficiary shelter.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
-  const areaD = `${pathD} L ${points[points.length - 1].x} 175 L ${points[0].x} 175 Z`;
+  const maxVal = Math.max(
+    1,
+    ...weeklyData.map(d => (chartMetric === 'kg' ? d.kg : chartMetric === 'meals' ? d.meals : d.co2))
+  );
 
   return (
     <div>
-      
-      {/* Open Page Header */}
       <div className="page-header">
         <div>
-          <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--brand-primary)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '4px' }}>
-            Environmental, Social & Governance (ESG)
+          <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--brand-forest)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '4px' }}>
+            ESG &amp; Sustainability Reporting
           </div>
-          <h1 className="page-title">Impact Analytics &mdash; {hotelName}</h1>
-          <p className="page-subtitle">
-            Automated quantification of rescued meals, landfill methane reduction, and community distribution
-          </p>
+          <h1 className="page-title">{hotelName} &mdash; Impact Analytics</h1>
+          <p className="page-subtitle">Computed exclusively from verified matched &amp; delivered batches</p>
         </div>
-
-        <button
-          onClick={onOpenCsrReport}
-          className="btn btn-secondary"
-          style={{ padding: '8px 14px', fontSize: '13px' }}
-        >
-          <Award style={{ width: '14px', height: '14px' }} />
-          <span>MoU & Academic Specs</span>
-        </button>
       </div>
 
-      {/* Editorial Key Metrics (Open, natural hierarchy without heavy cards or colored borders) */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '32px', marginBottom: '40px', paddingBottom: '28px', borderBottom: '1px solid var(--border-subtle)' }}>
-        
-        {/* Metric 1 */}
-        <div>
-          <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em', display: 'block', marginBottom: '4px' }}>
+      {/* 4 Metric Cards */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '16px', marginBottom: '24px' }}>
+        <div className="panel">
+          <span style={{ fontSize: '12px', color: 'var(--text-muted)', display: 'block', marginBottom: '6px' }}>
             Surplus Food Saved
           </span>
-          <div className="num" style={{ fontSize: '32px', fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.03em' }}>
-            {metrics.total_food_saved_kg.toLocaleString()}{' '}
-            <span style={{ fontSize: '16px', fontWeight: 500, color: 'var(--text-secondary)' }}>kg</span>
-          </div>
-          <p style={{ fontSize: '12px', color: 'var(--brand-forest)', fontWeight: 600, marginTop: '4px', display: 'flex', alignItems: 'center', gap: '2px' }}>
-            <ArrowUpRight style={{ width: '13px', height: '13px' }} /> +18.4% vs previous cycle
-          </p>
+          <strong className="num" style={{ fontSize: '26px', color: 'var(--text-primary)' }}>
+            {totalKg.toFixed(1)} kg
+          </strong>
         </div>
 
-        {/* Metric 2 */}
-        <div>
-          <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em', display: 'block', marginBottom: '4px' }}>
-            Meals Delivered
+        <div className="panel">
+          <span style={{ fontSize: '12px', color: 'var(--text-muted)', display: 'block', marginBottom: '6px' }}>
+            Meals Matched / Delivered
           </span>
-          <div className="num" style={{ fontSize: '32px', fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.03em' }}>
-            {metrics.total_meals_served.toLocaleString()}{' '}
-            <span style={{ fontSize: '16px', fontWeight: 500, color: 'var(--text-secondary)' }}>portions</span>
-          </div>
-          <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>
-            Delivered to 8 welfare institutions
-          </p>
+          <strong className="num" style={{ fontSize: '26px', color: 'var(--brand-primary)' }}>
+            {totalMeals} portions
+          </strong>
         </div>
 
-        {/* Metric 3 */}
-        <div>
-          <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em', display: 'block', marginBottom: '4px' }}>
+        <div className="panel">
+          <span style={{ fontSize: '12px', color: 'var(--text-muted)', display: 'block', marginBottom: '6px' }}>
             Landfill CO2 Abated
           </span>
-          <div className="num" style={{ fontSize: '32px', fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.03em' }}>
-            {(metrics.co2_avoided_kg / 1000).toFixed(1)}{' '}
-            <span style={{ fontSize: '16px', fontWeight: 500, color: 'var(--text-secondary)' }}>tons</span>
-          </div>
-          <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>
-            Avoided anaerobic methane generation
-          </p>
+          <strong className="num" style={{ fontSize: '26px', color: 'var(--brand-forest)' }}>
+            {co2Tons} tons
+          </strong>
+          <span style={{ fontSize: '11.5px', color: 'var(--text-secondary)', display: 'block', marginTop: '4px' }}>
+            ({co2Kg.toFixed(2)} kg CO2e)
+          </span>
         </div>
 
-        {/* Metric 4 */}
-        <div>
-          <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em', display: 'block', marginBottom: '4px' }}>
+        <div className="panel">
+          <span style={{ fontSize: '12px', color: 'var(--text-muted)', display: 'block', marginBottom: '6px' }}>
             Tree Equivalency
           </span>
-          <div className="num" style={{ fontSize: '32px', fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.03em' }}>
-            155{' '}
-            <span style={{ fontSize: '16px', fontWeight: 500, color: 'var(--text-secondary)' }}>seedlings</span>
-          </div>
-          <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>
+          <strong className="num" style={{ fontSize: '26px', color: 'var(--brand-forest)' }}>
+            {treeSeedlings} seedlings
+          </strong>
+          <span style={{ fontSize: '11.5px', color: 'var(--text-secondary)', display: 'block', marginTop: '4px' }}>
             Equivalent 10-year carbon sequestration
-          </p>
+          </span>
         </div>
-
       </div>
 
-      {/* Weekly Savings Trend Chart Panel */}
-      <div className="panel" style={{ marginBottom: '40px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '20px', flexWrap: 'wrap', gap: '12px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '14px' }}>
+      {/* Methodology & Calculation Explanation Box */}
+      <div
+        className="panel"
+        style={{
+          marginBottom: '28px',
+          backgroundColor: 'var(--surface-subtle)',
+          borderLeft: '3px solid var(--brand-forest)'
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
+          <Info style={{ width: '16px', height: '16px', color: 'var(--brand-forest)' }} />
+          <strong style={{ fontSize: '13.5px', color: 'var(--text-primary)' }}>
+            How ESG Metrics Are Calculated
+          </strong>
+        </div>
+        <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '12.5px', color: 'var(--text-secondary)', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+          <li>
+            <strong>Landfill CO2 Abated ({co2Kg.toFixed(2)} kg CO2e):</strong> Computed as{' '}
+            <code>Food Weight (kg) &times; 2.5 kg CO2e/kg</code> (FAO/UNEP emission factor for avoided anaerobic methane generation when organic food waste is diverted from landfills).
+          </li>
+          <li>
+            <strong>Tree Seedling Equivalency ({treeSeedlings} seedlings):</strong> Computed as{' '}
+            <code>Total CO2 Abated (kg) &divide; 21.77 kg CO2/tree</code> (US EPA Greenhouse Gas Equivalencies standard for urban tree seedlings grown for 10 years, where ~3,375 kg CO2e equals ~155 seedlings).
+          </li>
+        </ul>
+      </div>
+
+      {/* Date-Based Daily Savings Chart */}
+      <div className="panel">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '20px' }}>
           <div>
-            <h2 className="section-title">Weekly Savings Trend</h2>
-            <p className="section-desc">Daily surplus redistribution trajectory across the current operating cycle</p>
+            <h2 className="section-title">Daily Rescue Trend (By Batch Date)</h2>
+            <p className="section-desc">Aggregated from the batch date entered when logging surplus food</p>
           </div>
 
-          {/* Metric Selector Tabs */}
-          <div style={{ display: 'flex', gap: '4px' }}>
+          <div style={{ display: 'flex', gap: '6px' }}>
             {[
               { id: 'kg', label: 'Food (kg)' },
               { id: 'meals', label: 'Meals' },
               { id: 'co2', label: 'CO2 (kg)' }
-            ].map(tab => {
-              const isActive = activeMetric === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  onClick={() => setActiveMetric(tab.id)}
-                  style={{
-                    padding: '5px 11px',
-                    borderRadius: '4px',
-                    fontSize: '12px',
-                    fontWeight: isActive ? 600 : 500,
-                    backgroundColor: isActive ? 'var(--brand-primary-soft)' : 'transparent',
-                    color: isActive ? 'var(--brand-primary)' : 'var(--text-secondary)',
-                    transition: 'all 0.15s ease'
-                  }}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
+            ].map(tab => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setChartMetric(tab.id)}
+                className={chartMetric === tab.id ? 'btn btn-primary' : 'btn btn-secondary'}
+                style={{ padding: '6px 12px', fontSize: '12px' }}
+              >
+                {tab.label}
+              </button>
+            ))}
           </div>
         </div>
 
-        {/* Clean Line Chart */}
-        <div style={{ width: '100%', height: '220px' }}>
-          <svg viewBox="0 0 640 205" style={{ width: '100%', height: '100%', overflow: 'visible' }}>
-            <defs>
-              <linearGradient id="trendGradient" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#C25327" stopOpacity="0.08" />
-                <stop offset="100%" stopColor="#C25327" stopOpacity="0.0" />
-              </linearGradient>
-            </defs>
-
-            {/* Subtle Guidelines */}
-            <line x1="30" y1="50" x2="610" y2="50" stroke="#F0EFEA" strokeWidth="1" />
-            <line x1="30" y1="105" x2="610" y2="105" stroke="#F0EFEA" strokeWidth="1" />
-            <line x1="30" y1="175" x2="610" y2="175" stroke="#EBE8E1" strokeWidth="1" />
-
-            {/* Area Fill */}
-            <path d={areaD} fill="url(#trendGradient)" />
-
-            {/* Main Trend Line */}
-            <path
-              d={pathD}
-              fill="none"
-              stroke="#C25327"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-
-            {/* Data Points & Numbers */}
-            {points.map((p, i) => (
-              <g key={i}>
-                <circle cx={p.x} cy={p.y} r="4" fill="#FFFFFF" stroke="#C25327" strokeWidth="2" />
-                <text
-                  x={p.x}
-                  y={p.y - 10}
-                  textAnchor="middle"
-                  fill="var(--text-primary)"
-                  fontSize="11"
-                  fontWeight="700"
-                  className="num"
-                >
-                  {p.val}
-                </text>
-                <text
-                  x={p.x}
-                  y={194}
-                  textAnchor="middle"
-                  fill="var(--text-muted)"
-                  fontSize="11.5"
-                  fontWeight="500"
-                >
-                  {p.day}
-                </text>
-              </g>
-            ))}
-          </svg>
+        <div style={{ display: 'flex', alignItems: 'flex-end', gap: '14px', height: '190px', paddingTop: '16px' }}>
+          {weeklyData.map((d, idx) => {
+            const val = chartMetric === 'kg' ? d.kg : chartMetric === 'meals' ? d.meals : d.co2;
+            const heightPct = Math.max(8, Math.round((val / maxVal) * 100));
+            return (
+              <div key={d.date || idx} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', height: '100%', justifyContent: 'flex-end' }}>
+                <span className="num" style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-primary)' }}>
+                  {Number(val).toFixed(chartMetric === 'meals' ? 0 : 1)}
+                </span>
+                <div
+                  style={{
+                    width: '100%',
+                    maxWidth: '48px',
+                    height: `${heightPct}%`,
+                    backgroundColor: 'var(--brand-forest)',
+                    borderRadius: '6px 6px 0 0',
+                    transition: 'height 0.25s ease'
+                  }}
+                />
+                <span className="num" style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                  {d.date}
+                </span>
+              </div>
+            );
+          })}
         </div>
       </div>
-
     </div>
   );
 }
