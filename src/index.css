@@ -1,3 +1,53 @@
+@font-face {
+  font-family: 'Soopafresh';
+  src: url('/fonts/soopafresh.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+.replate-font {
+  font-family: 'Soopafresh', cursive, sans-serif;
+}
+
+.auth-poppins {
+  font-family: 'Poppins', sans-serif;
+}
+
+.auth-scroll-container::-webkit-scrollbar {
+  width: 6px;
+}
+.auth-scroll-container::-webkit-scrollbar-track {
+  background: rgba(141, 14, 23, 0.08);
+  border-radius: 4px;
+}
+.auth-scroll-container::-webkit-scrollbar-thumb {
+  background: #8D0E17;
+  border-radius: 4px;
+}
+.auth-scroll-container {
+  scrollbar-width: thin;
+  scrollbar-color: #8D0E17 rgba(141, 14, 23, 0.08);
+}
+
+@keyframes float-drift-1 {
+  0% { transform: translateY(0px) rotate(0deg); }
+  50% { transform: translateY(-16px) rotate(8deg); }
+  100% { transform: translateY(8px) rotate(-6deg); }
+}
+
+@keyframes float-drift-2 {
+  0% { transform: translateY(0px) rotate(0deg); }
+  50% { transform: translateY(-22px) rotate(-10deg); }
+  100% { transform: translateY(6px) rotate(12deg); }
+}
+
+@keyframes float-drift-3 {
+  0% { transform: translateY(0px) rotate(0deg); }
+  50% { transform: translateY(-14px) rotate(14deg); }
+  100% { transform: translateY(-4px) rotate(-8deg); }
+}
+
 /* ==========================================================================
    rePlate - Refined Human-Centric Design System
    Clean, quiet, distinctive food recovery platform identity

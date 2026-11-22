@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { Sun, Moon } from 'lucide-react';
 import Navbar from './components/Navbar';
 import DonorPortal from './components/DonorPortal';
 import ShelterPortal from './components/ShelterPortal';
@@ -6,6 +7,7 @@ import CourierPortal from './components/CourierPortal';
 import ImpactDashboard from './components/ImpactDashboard';
 import AdminPortal from './components/AdminPortal';
 import AuthModal from './components/AuthModal';
+import FloatingFoodBackground from './components/FloatingFoodBackground';
 import { getStoredUser, clearStoredSession, normalizeCanonicalRole } from './services/auth';
 import {
   checkBackendHealth,
@@ -66,6 +68,13 @@ function generateUniqueMatchPin() {
 export default function App() {
   const [currentUser, setCurrentUser] = useState(() => getStoredUser());
   const [backendOnline, setBackendOnline] = useState(false);
+  const [theme, setTheme] = useState(() => localStorage.getItem('replate_theme') || 'dark');
+
+  useEffect(() => {
+    localStorage.setItem('replate_theme', theme);
+    document.body.style.backgroundColor = theme === 'dark' ? '#3C0000' : '#FFFFFF';
+    document.body.style.transition = 'background-color 0.25s ease';
+  }, [theme]);
 
   const canonicalRole = useMemo(() => {
     if (!currentUser?.role) return null;
@@ -508,25 +517,66 @@ export default function App() {
 
   if (!currentUser) {
     return (
-      <AuthModal
-        isOpen={true}
-        initialMode="login"
-        onAuthSuccess={handleAuthSuccess}
-      />
+      <div style={{ minHeight: '100vh', backgroundColor: theme === 'dark' ? '#3C0000' : '#FFFFFF', transition: 'background-color 0.25s ease', position: 'relative' }}>
+        {/* Circular Dark / Light Mode Toggle on Login & Signup */}
+        <div style={{ position: 'fixed', top: '24px', right: '28px', zIndex: 100 }}>
+          <button
+            type="button"
+            onClick={() => setTheme(prev => prev === 'dark' ? 'light' : 'dark')}
+            title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+            style={{
+              width: '48px',
+              height: '48px',
+              borderRadius: '50%',
+              backgroundColor: '#FFFBC6',
+              border: 'none',
+              boxShadow: '0 6px 20px rgba(0, 0, 0, 0.25)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer',
+              transition: 'transform 0.2s ease, box-shadow 0.2s ease',
+              userSelect: 'none'
+            }}
+            onMouseEnter={e => e.currentTarget.style.transform = 'scale(1.08)'}
+            onMouseLeave={e => e.currentTarget.style.transform = 'scale(1)'}
+          >
+            {theme === 'dark' ? (
+              <Sun style={{ width: '22px', height: '22px', color: '#8D0E17', strokeWidth: 2.2 }} />
+            ) : (
+              <Moon style={{ width: '22px', height: '22px', color: '#8D0E17', strokeWidth: 2.2 }} />
+            )}
+          </button>
+        </div>
+
+        <div style={{ position: 'relative', zIndex: 1 }}>
+          <AuthModal
+            isOpen={true}
+            initialMode="login"
+            onAuthSuccess={handleAuthSuccess}
+            theme={theme}
+          />
+        </div>
+      </div>
     );
   }
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', backgroundColor: 'var(--bg-page)' }}>
-      <Navbar
-        activePortal={activePortal}
-        setActivePortal={setRequestedPortal}
-        currentUser={{ ...currentUser, role: canonicalRole }}
-        onLogout={handleLogout}
-        backendOnline={backendOnline}
-      />
+    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', backgroundColor: theme === 'dark' ? '#3C0000' : '#FFFFFF', transition: 'background-color 0.25s ease', fontFamily: "'Poppins', sans-serif", position: 'relative' }}>
+      <FloatingFoodBackground />
 
-      <main className="app-container" style={{ flex: 1, paddingBottom: '48px' }}>
+      <div style={{ position: 'relative', zIndex: 1, display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
+        <Navbar
+          activePortal={activePortal}
+          setActivePortal={setRequestedPortal}
+          currentUser={{ ...currentUser, role: canonicalRole }}
+          onLogout={handleLogout}
+          backendOnline={backendOnline}
+          theme={theme}
+          setTheme={setTheme}
+        />
+
+        <main style={{ maxWidth: '1080px', margin: '0 auto', width: '100%', padding: '0 20px 48px 20px', flex: 1, boxSizing: 'border-box' }}>
         {activePortal === 'donor' && canonicalRole === 'Donor' && (
           <DonorPortal
             donorUser={currentUser}
@@ -584,16 +634,17 @@ export default function App() {
         )}
       </main>
 
-      <footer style={{ backgroundColor: 'transparent', borderTop: '1px solid var(--border-subtle)', padding: '24px 0', fontSize: '12px', color: 'var(--text-muted)' }}>
-        <div className="app-container" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+      <footer style={{ backgroundColor: 'transparent', borderTop: '1px solid rgba(255, 255, 255, 0.1)', padding: '20px 0', fontSize: '12px', color: 'rgba(255, 255, 255, 0.6)' }}>
+        <div style={{ maxWidth: '1080px', margin: '0 auto', padding: '0 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
           <div>
-            <strong style={{ color: 'var(--text-primary)' }}>rePlate</strong> &mdash; Food Surplus Redistribution Platform
+            <strong style={{ color: '#FFFFFF' }}>rePlate</strong> &mdash; Food Surplus Redistribution Platform
           </div>
           <div>
             Universitas Indonesia &bull; Fakultas Teknik &bull; Group 12 (2026)
           </div>
         </div>
       </footer>
+      </div>
     </div>
   );
 }

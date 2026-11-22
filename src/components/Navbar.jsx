@@ -1,60 +1,96 @@
 import React from 'react';
-import { Utensils, HeartHandshake, Truck, BarChart3, ShieldCheck, LogOut } from 'lucide-react';
-
-const PORTAL_TABS = [
-  { id: 'donor', label: 'Hotel Donor', icon: Utensils, roles: ['Donor'] },
-  { id: 'impact', label: 'Impact Analytics', icon: BarChart3, roles: ['Donor'] },
-  { id: 'shelter', label: 'Shelter Beneficiary', icon: HeartHandshake, roles: ['Beneficiary'] },
-  { id: 'courier', label: 'Courier & Route', icon: Truck, roles: ['Courier'] },
-  { id: 'admin', label: 'Admin Monitor', icon: ShieldCheck, roles: ['Admin'] }
-];
+import { LogOut, Sun, Moon } from 'lucide-react';
+import logoImg from '../assets/logo.png';
 
 export default function Navbar({
   activePortal,
   setActivePortal,
   currentUser,
   onLogout,
-  backendOnline
+  backendOnline,
+  theme = 'dark',
+  setTheme
 }) {
   const userRole = currentUser?.role || 'Donor';
-  const visibleTabs = PORTAL_TABS.filter(tab => tab.roles.includes(userRole));
-  const orgDisplay = currentUser?.organization_name || currentUser?.name || 'Organization';
+
+  const getRoleTabs = () => {
+    if (userRole === 'Donor') {
+      return [
+        { id: 'impact', label: 'Dashboard' },
+        { id: 'donor', label: 'Hotel Donor' }
+      ];
+    }
+    if (userRole === 'Beneficiary') {
+      return [
+        { id: 'impact', label: 'Dashboard' },
+        { id: 'shelter', label: 'Shelter Beneficiary' }
+      ];
+    }
+    if (userRole === 'Courier') {
+      return [
+        { id: 'impact', label: 'Dashboard' },
+        { id: 'courier', label: 'Courier & Route' }
+      ];
+    }
+    return [
+      { id: 'impact', label: 'Dashboard' },
+      { id: 'admin', label: 'Admin Monitor' }
+    ];
+  };
+
+  const tabs = getRoleTabs();
 
   return (
-    <header
-      style={{
-        backgroundColor: 'var(--surface)',
-        borderBottom: '1px solid var(--border-subtle)',
-        position: 'sticky',
-        top: 0,
-        zIndex: 40
-      }}
-    >
+    <header style={{ padding: '16px 20px 10px 20px', maxWidth: '1080px', margin: '0 auto', width: '100%', boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: '14px' }}>
       <div
-        className="app-container"
         style={{
+          flex: 1,
+          backgroundColor: '#FFFBC6',
+          borderRadius: '24px',
+          padding: '8px 22px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          minHeight: '60px',
           gap: '16px',
           flexWrap: 'wrap',
-          paddingTop: '8px',
-          paddingBottom: '8px'
+          boxShadow: '0 6px 20px rgba(0, 0, 0, 0.25)'
         }}
       >
-        {/* Brand */}
+        {/* Brand with logo.png */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <span className="brand-wordmark" style={{ fontSize: '19px' }}>rePlate</span>
-          <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-            Food Surplus Redistribution
-          </span>
+          <img
+            src={logoImg}
+            alt="rePlate Logo"
+            style={{ width: '38px', height: '38px', borderRadius: '50%', objectFit: 'cover' }}
+          />
+          <div>
+            <div
+              className="replate-font"
+              style={{
+                fontSize: '22px',
+                color: '#8D0E17',
+                lineHeight: 1
+              }}
+            >
+              rePlate
+            </div>
+            <div
+              style={{
+                fontSize: '10.5px',
+                fontWeight: 600,
+                color: '#8D0E17',
+                marginTop: '1px',
+                letterSpacing: '0.01em'
+              }}
+            >
+              Food Surplus Redistribution
+            </div>
+          </div>
         </div>
 
-        {/* Role-Isolated Navigation Tabs */}
-        <nav style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          {visibleTabs.map(tab => {
-            const Icon = tab.icon;
+        {/* Center Tabs */}
+        <nav style={{ display: 'flex', alignItems: 'center', gap: '24px' }}>
+          {tabs.map((tab) => {
             const isActive = activePortal === tab.id;
             return (
               <button
@@ -62,73 +98,83 @@ export default function Navbar({
                 type="button"
                 onClick={() => setActivePortal(tab.id)}
                 style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  padding: '7px 12px',
-                  borderRadius: '7px',
-                  fontSize: '13px',
-                  fontWeight: 600,
-                  backgroundColor: isActive ? 'var(--brand-primary-soft)' : 'transparent',
-                  color: isActive ? 'var(--brand-primary)' : 'var(--text-secondary)',
-                  cursor: 'pointer'
+                  background: 'none',
+                  border: 'none',
+                  fontSize: '14.5px',
+                  fontWeight: 700,
+                  color: isActive ? '#FF7700' : '#8D0E17',
+                  borderBottom: isActive ? '3px solid #FF7700' : '3px solid transparent',
+                  padding: '6px 4px',
+                  cursor: 'pointer',
+                  fontFamily: "'Poppins', sans-serif",
+                  transition: 'all 0.15s ease'
                 }}
               >
-                <Icon style={{ width: '15px', height: '15px' }} />
-                <span>{tab.label}</span>
+                {tab.label}
               </button>
             );
           })}
         </nav>
 
-        {/* Right User & Connection Status */}
+        {/* Right Log Out Button */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <div
+          <button
+            type="button"
+            onClick={onLogout}
             style={{
-              padding: '5px 10px',
-              borderRadius: '6px',
-              backgroundColor: 'var(--surface-subtle)',
-              border: '1px solid var(--border-subtle)',
-              fontSize: '12px',
-              fontWeight: 600,
-              color: 'var(--text-primary)'
-            }}
-          >
-            {orgDisplay}
-          </div>
-
-          <div
-            style={{
-              display: 'flex',
+              display: 'inline-flex',
               alignItems: 'center',
               gap: '8px',
-              padding: '4px 10px',
-              borderRadius: '8px',
-              border: '1px solid var(--border-subtle)',
-              backgroundColor: 'var(--surface)'
+              backgroundColor: '#FF7700',
+              color: '#FFFFFF',
+              border: 'none',
+              borderRadius: '24px',
+              padding: '8px 18px',
+              fontSize: '13.5px',
+              fontWeight: 600,
+              cursor: 'pointer',
+              fontFamily: "'Poppins', sans-serif",
+              boxShadow: '0 2px 8px rgba(255, 119, 0, 0.35)',
+              transition: 'opacity 0.2s'
             }}
           >
-            <div style={{ textAlign: 'right' }}>
-              <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-primary)', lineHeight: 1.2 }}>
-                {currentUser?.name}
-              </div>
-              <div style={{ fontSize: '10.5px', color: backendOnline ? 'var(--brand-forest)' : 'var(--text-muted)' }}>
-                {backendOnline ? 'API Connected' : 'Local Mode'} &bull; {userRole}
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={onLogout}
-              title="Log out"
-              className="btn btn-secondary"
-              style={{ padding: '5px 8px', fontSize: '11.5px' }}
-            >
-              <LogOut style={{ width: '13px', height: '13px' }} />
-            </button>
-          </div>
+            <span>Log Out</span>
+            <LogOut style={{ width: '16px', height: '16px' }} />
+          </button>
         </div>
       </div>
+
+      {/* Circular Dark / Light Mode Toggle next to header with clean monochrome icon */}
+      {setTheme && (
+        <button
+          type="button"
+          onClick={() => setTheme(prev => prev === 'dark' ? 'light' : 'dark')}
+          title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+          style={{
+            width: '48px',
+            height: '48px',
+            borderRadius: '50%',
+            backgroundColor: '#FFFBC6',
+            border: 'none',
+            boxShadow: '0 6px 20px rgba(0, 0, 0, 0.25)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            cursor: 'pointer',
+            flexShrink: 0,
+            transition: 'transform 0.2s ease, box-shadow 0.2s ease',
+            userSelect: 'none'
+          }}
+          onMouseEnter={e => e.currentTarget.style.transform = 'scale(1.08)'}
+          onMouseLeave={e => e.currentTarget.style.transform = 'scale(1)'}
+        >
+          {theme === 'dark' ? (
+            <Sun style={{ width: '22px', height: '22px', color: '#8D0E17', strokeWidth: 2.2 }} />
+          ) : (
+            <Moon style={{ width: '22px', height: '22px', color: '#8D0E17', strokeWidth: 2.2 }} />
+          )}
+        </button>
+      )}
     </header>
   );
 }

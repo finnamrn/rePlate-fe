@@ -16,11 +16,11 @@ export default function ImpactDashboard({ metrics, hotelName }) {
       <div>
         <div className="page-header">
           <div>
-            <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--brand-forest)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '4px' }}>
-              ESG &amp; Sustainability Reporting
+            <div style={{ fontSize: '12px', fontWeight: 700, color: '#FF7700', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '4px' }}>
+              SUSTAINABILITY &amp; ESG ENVIRONMENTAL IMPACT
             </div>
-            <h1 className="page-title">{hotelName} &mdash; Impact Analytics</h1>
-            <p className="page-subtitle">Real-time environmental metrics computed from matched &amp; rescued surplus batches</p>
+            <h1 className="page-title" style={{ color: '#FFFBC6', fontSize: '32px' }}>{hotelName} &mdash; Impact Analytics</h1>
+            <p className="page-subtitle" style={{ color: 'rgba(255,251,198,0.7)' }}>Verified data computed from confirmed rescued &amp; delivered surplus food batches</p>
           </div>
         </div>
 
@@ -43,11 +43,11 @@ export default function ImpactDashboard({ metrics, hotelName }) {
     <div>
       <div className="page-header">
         <div>
-          <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--brand-forest)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '4px' }}>
-            ESG &amp; Sustainability Reporting
+          <div style={{ fontSize: '12px', fontWeight: 700, color: '#FF7700', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '4px' }}>
+            SUSTAINABILITY &amp; ESG ENVIRONMENTAL IMPACT
           </div>
-          <h1 className="page-title">{hotelName} &mdash; Impact Analytics</h1>
-          <p className="page-subtitle">Computed exclusively from verified matched &amp; delivered batches</p>
+          <h1 className="page-title" style={{ color: '#FFFBC6', fontSize: '32px' }}>{hotelName} &mdash; Impact Analytics</h1>
+          <p className="page-subtitle" style={{ color: 'rgba(255,251,198,0.7)' }}>Computed exclusively from verified matched &amp; delivered batches</p>
         </div>
       </div>
 

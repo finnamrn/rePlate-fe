@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { CheckCircle2, MapPin, Building2, ShieldCheck } from 'lucide-react';
 import DynamicQrCode from './DynamicQrCode';
+import beneficiaryBg from '../assets/beneficiary bg.png';
 
 export default function ShelterPortal({ 
   beneficiaryUser,
@@ -60,50 +61,104 @@ export default function ShelterPortal({
   const activeMatchPin = selectedBatch?.verification_pin ? String(selectedBatch.verification_pin) : null;
 
   return (
-    <div>
-      {/* Open Page Header */}
-      <div className="page-header">
-        <div>
-          <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--brand-forest)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '4px' }}>
-            Shelter Beneficiary Portal
-          </div>
-          <h1 className="page-title">{beneficiaryUser.organization_name || beneficiaryUser.name}</h1>
-          <p className="page-subtitle">
-            {beneficiaryUser.address || 'Jakarta'}
-            {beneficiaryUser.latitude && beneficiaryUser.longitude ? ` (${beneficiaryUser.latitude}, ${beneficiaryUser.longitude})` : ''}
-            {' • '}Administrator: <strong>{beneficiaryUser.name}</strong>
-          </p>
+    <div style={{ fontFamily: "'Poppins', sans-serif" }}>
+      {/* 1. Header Banner */}
+      <div
+        style={{
+          backgroundImage: `url("${beneficiaryBg}")`,
+          backgroundSize: 'cover',
+          backgroundPosition: 'center right',
+          backgroundRepeat: 'no-repeat',
+          borderRadius: '20px',
+          height: '210px',
+          padding: '28px 36px',
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'center',
+          boxShadow: '0 8px 24px rgba(0, 0, 0, 0.35)',
+          marginBottom: '14px',
+          boxSizing: 'border-box'
+        }}
+      >
+        <div style={{ fontSize: '13.5px', fontWeight: 700, color: '#8D0E17', letterSpacing: '0.01em' }}>
+          Shelter Beneficiary Portal
+        </div>
+        <h1
+          style={{
+            fontSize: '34px',
+            fontWeight: 800,
+            color: '#8D0E17',
+            margin: '4px 0 6px 0',
+            lineHeight: 1.15
+          }}
+        >
+          {beneficiaryUser.organization_name || beneficiaryUser.name || 'Panti Asuhan An-Nur'}
+        </h1>
+        <div style={{ fontSize: '14px', fontWeight: 700, color: '#3C0000' }}>
+          Administrator: {beneficiaryUser.name || 'Bapak Suryo'}
+        </div>
+      </div>
+
+      {/* 2. Two Metric Badges */}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: '1fr 1fr',
+          gap: '14px',
+          marginBottom: '16px'
+        }}
+      >
+        <div
+          style={{
+            backgroundColor: '#FF7700',
+            borderRadius: '12px',
+            padding: '12px 24px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            boxShadow: '0 4px 12px rgba(255, 119, 0, 0.3)'
+          }}
+        >
+          <span style={{ fontSize: '36px', fontWeight: 800, color: '#FFFFFF', lineHeight: 1 }}>
+            {activeBatches.length}
+          </span>
+          <span style={{ fontSize: '14px', fontWeight: 700, color: '#FFFFFF' }}>
+            Matched Batches
+          </span>
         </div>
 
-        <div style={{ display: 'flex', gap: '20px', alignItems: 'center' }}>
-          <div>
-            <span className="num" style={{ fontSize: '20px', fontWeight: 700, color: 'var(--brand-forest)', display: 'block' }}>
-              {activeBatches.length}
-            </span>
-            <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Matched Batches</span>
-          </div>
-          <div style={{ width: '1px', height: '24px', backgroundColor: 'var(--border-subtle)' }} />
-          <div>
-            <span className="num" style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)', display: 'block' }}>
-              {maxCapacity}
-            </span>
-            <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Max Capacity</span>
-          </div>
+        <div
+          style={{
+            backgroundColor: '#FF7700',
+            borderRadius: '12px',
+            padding: '12px 24px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            boxShadow: '0 4px 12px rgba(255, 119, 0, 0.3)'
+          }}
+        >
+          <span style={{ fontSize: '36px', fontWeight: 800, color: '#FFFFFF', lineHeight: 1 }}>
+            {maxCapacity}
+          </span>
+          <span style={{ fontSize: '14px', fontWeight: 700, color: '#FFFFFF' }}>
+            Max Capacity
+          </span>
         </div>
       </div>
 
       {/* Main 2-Column Working Area */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.25fr)', gap: '32px', marginBottom: '40px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.25fr)', gap: '20px', marginBottom: '40px' }}>
         
         {/* Left: Preferences & Constraints */}
-        <div className="panel">
-          <div style={{ marginBottom: '20px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
+        <div style={{ backgroundColor: '#FFFBC6', borderRadius: '20px', padding: '24px 28px', boxShadow: '0 8px 24px rgba(0,0,0,0.3)', color: '#3C0000' }}>
+          <div style={{ marginBottom: '16px', borderBottom: '1.5px solid #EADFAD', paddingBottom: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
             <div>
-              <h2 className="section-title">Intake Rules &amp; Constraints</h2>
-              <p className="section-desc">Saved to beneficiary_constraints for LangGraph dietary &amp; capacity matching</p>
+              <h2 style={{ fontSize: '20px', fontWeight: 800, color: '#8D0E17', margin: 0 }}>Intake Rules &amp; Constraints</h2>
+              <p style={{ fontSize: '12px', color: '#757575', margin: '3px 0 0 0' }}>Saved to beneficiary_constraints for LangGraph dietary &amp; capacity matching</p>
             </div>
             {savedToast && (
-              <span className="status-pill status-pill-matched" style={{ flexShrink: 0 }}>
+              <span style={{ padding: '3px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: 700, backgroundColor: '#DCFCE7', color: '#15803D' }}>
                 Saved {savedToast.time}
               </span>
             )}

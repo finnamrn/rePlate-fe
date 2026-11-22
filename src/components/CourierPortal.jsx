@@ -3,6 +3,7 @@ import { ShieldCheck, CheckCircle2, ArrowRight } from 'lucide-react';
 import InteractiveMap from './InteractiveMap';
 import { fetchDeliveryRouteFromBackend } from '../services/api';
 import confetti from 'canvas-confetti';
+import courierBg from '../assets/courier bg.png';
 
 export default function CourierPortal({ 
   courierUser,
@@ -63,39 +64,95 @@ export default function CourierPortal({
   const etaMins = dispatch?.eta_mins ?? dispatch?.estimated_duration_mins ?? 18;
 
   return (
-    <div>
-      {/* Open Page Header */}
-      <div className="page-header">
-        <div>
-          <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--brand-amber)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '4px' }}>
-            Logistics & Dynamic Routing
-          </div>
-          <h1 className="page-title">Active Dispatch Route</h1>
-          <p className="page-subtitle">
-            Courier: <strong>{courierUser?.name || dispatch?.courier_name}</strong>
-            {courierUser?.phone ? ` • ${courierUser.phone}` : ''}
-          </p>
+    <div style={{ fontFamily: "'Poppins', sans-serif" }}>
+      {/* 1. Header Banner */}
+      <div
+        style={{
+          backgroundImage: `url("${courierBg}")`,
+          backgroundSize: 'cover',
+          backgroundPosition: 'center right',
+          backgroundRepeat: 'no-repeat',
+          borderRadius: '20px',
+          height: '210px',
+          padding: '28px 36px',
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'center',
+          boxShadow: '0 8px 24px rgba(0, 0, 0, 0.35)',
+          marginBottom: '14px',
+          boxSizing: 'border-box'
+        }}
+      >
+        <div style={{ fontSize: '13.5px', fontWeight: 700, color: '#8D0E17', letterSpacing: '0.01em' }}>
+          Logistics & Dynamic Routing
+        </div>
+        <h1
+          style={{
+            fontSize: '34px',
+            fontWeight: 800,
+            color: '#8D0E17',
+            margin: '4px 0 6px 0',
+            lineHeight: 1.15
+          }}
+        >
+          Active Dispatch Route
+        </h1>
+        <div style={{ fontSize: '14px', fontWeight: 700, color: '#3C0000' }}>
+          Courier: {courierUser?.name || dispatch?.courier_name || 'Budi Santoso'}
+          {courierUser?.phone ? ` • ${courierUser.phone}` : ''}
+        </div>
+      </div>
+
+      {/* 2. Two Metric Badges */}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: '1fr 1fr',
+          gap: '14px',
+          marginBottom: '16px'
+        }}
+      >
+        <div
+          style={{
+            backgroundColor: '#FF7700',
+            borderRadius: '12px',
+            padding: '12px 24px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            boxShadow: '0 4px 12px rgba(255, 119, 0, 0.3)'
+          }}
+        >
+          <span style={{ fontSize: '36px', fontWeight: 800, color: '#FFFFFF', lineHeight: 1 }}>
+            {distanceKm} km
+          </span>
+          <span style={{ fontSize: '14px', fontWeight: 700, color: '#FFFFFF' }}>
+            Trip Distance
+          </span>
         </div>
 
-        <div style={{ display: 'flex', gap: '20px', alignItems: 'center' }}>
-          <div>
-            <span className="num" style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)', display: 'block' }}>
-              {distanceKm} km
-            </span>
-            <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Trip Distance</span>
-          </div>
-          <div style={{ width: '1px', height: '24px', backgroundColor: 'var(--border-subtle)' }} />
-          <div>
-            <span className="num" style={{ fontSize: '20px', fontWeight: 700, color: isDelivered ? 'var(--brand-forest)' : 'var(--brand-primary)', display: 'block' }}>
-              {isDelivered ? 'Delivered' : `${etaMins} min`}
-            </span>
-            <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Estimated Arrival</span>
-          </div>
+        <div
+          style={{
+            backgroundColor: '#FF7700',
+            borderRadius: '12px',
+            padding: '12px 24px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            boxShadow: '0 4px 12px rgba(255, 119, 0, 0.3)'
+          }}
+        >
+          <span style={{ fontSize: '36px', fontWeight: 800, color: '#FFFFFF', lineHeight: 1 }}>
+            {isDelivered ? 'Delivered' : `${etaMins} min`}
+          </span>
+          <span style={{ fontSize: '14px', fontWeight: 700, color: '#FFFFFF' }}>
+            Estimated Arrival
+          </span>
         </div>
       </div>
 
       {/* Main 2-Column Grid */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.4fr) minmax(0, 1fr)', gap: '32px', marginBottom: '40px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.4fr) minmax(0, 1fr)', gap: '20px', marginBottom: '40px' }}>
         
         {/* Left Column: Map & Waypoints */}
         <div>
