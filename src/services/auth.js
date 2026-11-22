@@ -1,225 +1,209 @@
-// Authentication service with API integration and seamless local fallback
-const API_BASE_URL = 'http://localhost:8000';
-const STORAGE_KEY_USER = 'replate_auth_user';
-const STORAGE_KEY_TOKEN = 'replate_auth_token';
-const STORAGE_KEY_CUSTOM_USERS = 'replate_registered_users';
+const STORAGE_USER_KEY = 'replate_current_user';
+const STORAGE_TOKEN_KEY = 'replate_access_token';
+const STORAGE_REGISTRY_KEY = 'replate_registered_users';
 
-export const DEMO_ACCOUNTS = [
-  {
-    role: 'donor',
-    roleLabel: 'Hotel / FnB Donor',
-    email: 'kitchen@borobudur.com',
-    password: 'password123',
-    name: 'Chef Hendra',
-    organization_name: 'Hotel Borobudur Jakarta',
-    phone: '021111111',
-    address: 'Pasar Baru, Jakarta Pusat',
-    avatar: '👨‍🍳',
-    badge: 'Hotel Donor'
-  },
-  {
-    role: 'shelter',
-    roleLabel: 'Shelter / Yayasan',
-    email: 'admin@tunasbangsa.org',
-    password: 'password123',
-    name: 'Bapak Suryo',
-    organization_name: 'Panti Asuhan An-Nur',
-    phone: '081122223331',
-    address: 'Cilandak, Jakarta Selatan',
-    requires_halal: true,
-    requires_vegetarian: false,
-    avatar: '🏠',
-    badge: 'Beneficiary'
-  },
-  {
-    role: 'courier',
-    roleLabel: 'Kurir / Relawan',
-    email: 'courier@replate.id',
-    password: 'password123',
-    name: 'Rian Pratama',
-    organization_name: 'GoSend Logistics Mitra',
-    phone: '081298765432',
-    address: 'Jakarta Selatan',
-    avatar: '🛵',
-    badge: 'Courier Partner'
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000';
+
+export const DEMO_ACCOUNTS = [];
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = 3000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(url, {
+      ...options,
+      signal: controller.signal
+    });
+    return response;
+  } finally {
+    clearTimeout(timer);
   }
-];
+}
+
+export function normalizeCanonicalRole(rawRole) {
+  const val = String(rawRole || '').trim().toLowerCase();
+  if (val === 'admin') return 'Admin';
+  if (val === 'beneficiary' || val === 'shelter') return 'Beneficiary';
+  if (val === 'courier' || val === 'driver') return 'Courier';
+  return 'Donor';
+}
 
 export function getStoredUser() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY_USER);
-    return raw ? JSON.parse(raw) : null;
+    const raw = localStorage.getItem(STORAGE_USER_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !parsed.id) return null;
+    const role = normalizeCanonicalRole(parsed.role || parsed.user_role);
+    return { ...parsed, role, user_role: role };
   } catch {
     return null;
   }
 }
 
 export function getStoredToken() {
-  return localStorage.getItem(STORAGE_KEY_TOKEN) || null;
+  return localStorage.getItem(STORAGE_TOKEN_KEY);
 }
 
 export function setStoredSession(user, token) {
-  try {
-    localStorage.setItem(STORAGE_KEY_USER, JSON.stringify(user));
-    if (token) localStorage.setItem(STORAGE_KEY_TOKEN, token);
-  } catch {
-    // LocalStorage quota or blocked
-  }
+  const role = normalizeCanonicalRole(user.role || user.user_role);
+  const normalizedUser = { ...user, role, user_role: role };
+  localStorage.setItem(STORAGE_USER_KEY, JSON.stringify(normalizedUser));
+  if (token) localStorage.setItem(STORAGE_TOKEN_KEY, token);
+  return normalizedUser;
 }
 
 export function clearStoredSession() {
-  try {
-    localStorage.removeItem(STORAGE_KEY_USER);
-    localStorage.removeItem(STORAGE_KEY_TOKEN);
-  } catch {
-    //
-  }
+  localStorage.removeItem(STORAGE_USER_KEY);
+  localStorage.removeItem(STORAGE_TOKEN_KEY);
 }
 
-function getLocalUsers() {
+function getLocalRegistry() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY_CUSTOM_USERS);
-    return raw ? JSON.parse(raw) : [];
+    return JSON.parse(localStorage.getItem(STORAGE_REGISTRY_KEY) || '[]');
   } catch {
     return [];
   }
 }
 
-function saveLocalUser(user) {
-  try {
-    const users = getLocalUsers();
-    users.push(user);
-    localStorage.setItem(STORAGE_KEY_CUSTOM_USERS, JSON.stringify(users));
-  } catch {
-    //
-  }
+function saveToLocalRegistry(user) {
+  const existing = getLocalRegistry().filter(u => u.email !== user.email);
+  localStorage.setItem(STORAGE_REGISTRY_KEY, JSON.stringify([...existing, user]));
 }
 
-export async function loginUser(email, password) {
+export async function loginUser({ email, password }) {
   const cleanEmail = email.trim().toLowerCase();
 
-  // 1. Try Backend API
   try {
-    const res = await fetch(`${API_BASE_URL}/api/auth/login`, {
+    const res = await fetchWithTimeout(`${API_BASE_URL}/api/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: cleanEmail, password }),
-      signal: AbortSignal.timeout(2500)
+      body: JSON.stringify({ email: cleanEmail, password })
     });
     if (res.ok) {
       const data = await res.json();
-      if (data.status === 'success' && data.user) {
-        setStoredSession(data.user, data.token);
-        return { success: true, user: data.user, token: data.token };
-      }
-    } else {
-      const errData = await res.json().catch(() => ({}));
-      if (res.status === 401 || res.status === 400) {
-        return { success: false, message: errData.detail || 'Email atau password salah.' };
-      }
+      const rawUser = data.user || data;
+      const role = normalizeCanonicalRole(rawUser.role || rawUser.user_role);
+      const userObj = {
+        id: rawUser.id,
+        name: rawUser.full_name || rawUser.name || cleanEmail.split('@')[0],
+        email: rawUser.email || cleanEmail,
+        role,
+        organization_name: rawUser.organization_name || rawUser.full_name || cleanEmail,
+        address: rawUser.address || '',
+        phone: rawUser.phone || '',
+        latitude: rawUser.latitude ?? null,
+        longitude: rawUser.longitude ?? null
+      };
+      const saved = setStoredSession(userObj, data.access_token || `token-${userObj.id}`);
+      return { success: true, user: saved, source: 'backend' };
     }
   } catch {
-    // Network / backend offline fallback
+    // Aborted after 3s or offline — fall through to local check
   }
 
-  // 2. Offline / Local fallback
-  // Check demo accounts
-  const demoMatch = DEMO_ACCOUNTS.find(
-    acc => acc.email.toLowerCase() === cleanEmail && acc.password === password
-  );
-  if (demoMatch) {
-    const user = {
-      id: `demo-${demoMatch.role}`,
-      email: demoMatch.email,
-      name: demoMatch.name,
-      organization_name: demoMatch.organization_name,
-      role: demoMatch.role,
-      phone: demoMatch.phone,
-      address: demoMatch.address,
-      requires_halal: demoMatch.requires_halal || false,
-      requires_vegetarian: demoMatch.requires_vegetarian || false
-    };
-    const token = `replate_demo_token_${Date.now()}`;
-    setStoredSession(user, token);
-    return { success: true, user, token, fallback: true };
+  // Built-in Admin audit credential
+  if (cleanEmail === 'admin@replate.id' && password === 'admin123') {
+    const adminUser = setStoredSession(
+      {
+        id: '00000000-0000-0000-0000-000000000999',
+        name: 'rePlate System Admin',
+        email: 'admin@replate.id',
+        role: 'Admin',
+        organization_name: 'rePlate Operations Command',
+        address: 'Universitas Indonesia, Depok'
+      },
+      'token-admin-root'
+    );
+    return { success: true, user: adminUser, source: 'local' };
   }
 
-  // Check custom registered users
-  const localUsers = getLocalUsers();
-  const customMatch = localUsers.find(
+  const found = getLocalRegistry().find(
     u => u.email.toLowerCase() === cleanEmail && u.password === password
   );
-  if (customMatch) {
-    const { password: _, ...userSafe } = customMatch;
-    const token = `replate_local_token_${Date.now()}`;
-    setStoredSession(userSafe, token);
-    return { success: true, user: userSafe, token, fallback: true };
+  if (!found) {
+    return {
+      success: false,
+      error: 'Account not found. Please Sign Up first or ensure FastAPI is running on port 8000.'
+    };
   }
-
-  return { success: false, message: 'Email atau password tidak terdaftar.' };
+  const { password: _, ...safeUser } = found;
+  const saved = setStoredSession(safeUser, `local-${safeUser.id}`);
+  return { success: true, user: saved, source: 'local' };
 }
 
-export async function signupUser(userData) {
-  const cleanEmail = userData.email.trim().toLowerCase();
+export async function signupUser({
+  name,
+  email,
+  password,
+  role,
+  organization_name,
+  address,
+  phone,
+  latitude,
+  longitude
+}) {
+  const cleanEmail = email.trim().toLowerCase();
+  const canonicalRole = normalizeCanonicalRole(role);
 
-  // 1. Try Backend API
+  if (canonicalRole === 'Admin') {
+    return { success: false, error: 'Admin accounts cannot be created via public signup.' };
+  }
+
+  const orgName = (organization_name || '').trim() || name.trim();
+
   try {
-    const res = await fetch(`${API_BASE_URL}/api/auth/signup`, {
+    const res = await fetchWithTimeout(`${API_BASE_URL}/api/auth/signup`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        name: userData.name,
+        full_name: name.trim(),
         email: cleanEmail,
-        password: userData.password,
-        role: userData.role,
-        organization_name: userData.organization_name || userData.name,
-        phone: userData.phone || '',
-        address: userData.address || '',
-        requires_halal: !!userData.requires_halal,
-        requires_vegetarian: !!userData.requires_vegetarian
-      }),
-      signal: AbortSignal.timeout(2500)
+        password,
+        role: canonicalRole,
+        organization_name: orgName,
+        address: address.trim(),
+        phone: phone.trim(),
+        latitude,
+        longitude
+      })
     });
     if (res.ok) {
       const data = await res.json();
-      if (data.status === 'success' && data.user) {
-        setStoredSession(data.user, data.token);
-        return { success: true, user: data.user, token: data.token };
-      }
-    } else {
-      const errData = await res.json().catch(() => ({}));
-      return { success: false, message: errData.detail || 'Registrasi gagal di server.' };
+      const rawUser = data.user || data;
+      const userObj = {
+        id: rawUser.id,
+        name: rawUser.full_name || name.trim(),
+        email: cleanEmail,
+        role: canonicalRole,
+        organization_name: rawUser.organization_name || orgName,
+        address: rawUser.address || address.trim(),
+        phone: rawUser.phone || phone.trim(),
+        latitude: rawUser.latitude ?? latitude,
+        longitude: rawUser.longitude ?? longitude
+      };
+      const saved = setStoredSession(userObj, data.access_token || `token-${userObj.id}`);
+      saveToLocalRegistry({ ...saved, password });
+      return { success: true, user: saved, source: 'backend' };
     }
   } catch {
-    // Backend offline fallback
-  }
-
-  // 2. Offline / Local Fallback
-  // Check demo collision
-  if (DEMO_ACCOUNTS.some(d => d.email.toLowerCase() === cleanEmail)) {
-    return { success: false, message: 'Email ini sudah terdaftar sebagai akun demo.' };
-  }
-
-  const existingLocal = getLocalUsers();
-  if (existingLocal.some(u => u.email.toLowerCase() === cleanEmail)) {
-    return { success: false, message: 'Email sudah terdaftar.' };
+    // Aborted after 3s or offline — save locally
   }
 
   const newUser = {
-    id: `local-user-${Date.now()}`,
-    name: userData.name.trim(),
+    id: crypto.randomUUID ? crypto.randomUUID() : `user-${Date.now()}`,
+    name: name.trim(),
     email: cleanEmail,
-    role: userData.role || 'donor',
-    organization_name: userData.organization_name || userData.name.trim(),
-    phone: userData.phone || '',
-    address: userData.address || '',
-    requires_halal: !!userData.requires_halal,
-    requires_vegetarian: !!userData.requires_vegetarian
+    password,
+    role: canonicalRole,
+    organization_name: orgName,
+    address: address.trim(),
+    phone: phone.trim(),
+    latitude,
+    longitude
   };
-
-  saveLocalUser({ ...newUser, password: userData.password });
-  const token = `replate_local_token_${Date.now()}`;
-  setStoredSession(newUser, token);
-
-  return { success: true, user: newUser, token, fallback: true };
+  saveToLocalRegistry(newUser);
+  const { password: _, ...safeUser } = newUser;
+  const saved = setStoredSession(safeUser, `local-${safeUser.id}`);
+  return { success: true, user: saved, source: 'local' };
 }

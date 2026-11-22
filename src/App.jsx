@@ -1,214 +1,589 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import Navbar from './components/Navbar';
 import DonorPortal from './components/DonorPortal';
 import ShelterPortal from './components/ShelterPortal';
 import CourierPortal from './components/CourierPortal';
 import ImpactDashboard from './components/ImpactDashboard';
-import ProjectSpecsModal from './components/ProjectSpecsModal';
+import AdminPortal from './components/AdminPortal';
 import AuthModal from './components/AuthModal';
-import { getStoredUser, clearStoredSession } from './services/auth';
-import { 
-  INITIAL_HOTELS, 
-  INITIAL_BENEFICIARIES, 
-  INITIAL_LISTINGS, 
-  INITIAL_DISPATCH, 
-  INITIAL_IMPACT_METRICS 
-} from './data/mockData';
+import { getStoredUser, clearStoredSession, normalizeCanonicalRole } from './services/auth';
+import {
+  checkBackendHealth,
+  fetchListingsFromBackend,
+  createListingOnBackend,
+  fetchBeneficiariesFromBackend,
+  saveBeneficiaryConstraintsOnBackend,
+  fetchDeliveriesFromBackend,
+  updateDeliveryStatusOnBackend,
+  createImpactLogOnBackend
+} from './services/api';
 import confetti from 'canvas-confetti';
+
+const SHARED_LISTINGS_KEY = 'replate_shared_listings';
+const SHARED_BENEFICIARIES_KEY = 'replate_shared_beneficiaries';
+const SHARED_DISPATCHES_KEY = 'replate_shared_dispatches';
+const REGISTRY_USERS_KEY = 'replate_registered_users';
+
+const ROLE_ALLOWED_TABS = {
+  Donor: ['donor', 'impact'],
+  Beneficiary: ['shelter'],
+  Courier: ['courier'],
+  Admin: ['admin']
+};
+
+function readSharedArray(key) {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(key) || '[]');
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeSharedArray(key, arr) {
+  try {
+    localStorage.setItem(key, JSON.stringify(arr));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function haversineKm(lat1, lon1, lat2, lon2) {
+  if (lat1 == null || lon1 == null || lat2 == null || lon2 == null) return 8.0;
+  const r = 6371.0;
+  const p1 = (lat1 * Math.PI) / 180;
+  const p2 = (lat2 * Math.PI) / 180;
+  const dp = ((lat2 - lat1) * Math.PI) / 180;
+  const dl = ((lon2 - lon1) * Math.PI) / 180;
+  const a = Math.sin(dp / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
+  return r * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function generateUniqueMatchPin() {
+  return String(Math.floor(1000 + Math.random() * 9000));
+}
 
 export default function App() {
   const [currentUser, setCurrentUser] = useState(() => getStoredUser());
-  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
-  const [authModalMode, setAuthModalMode] = useState('login');
+  const [backendOnline, setBackendOnline] = useState(false);
 
-  const [activePortal, setActivePortal] = useState('donor');
-  const [selectedHotel, setSelectedHotel] = useState(INITIAL_HOTELS[0]);
-  const [selectedShelter, setSelectedShelter] = useState(INITIAL_BENEFICIARIES[0]);
-  const [listings, setListings] = useState(INITIAL_LISTINGS);
-  const [dispatch, setDispatch] = useState(INITIAL_DISPATCH);
-  const [impactMetrics, setImpactMetrics] = useState(INITIAL_IMPACT_METRICS);
-  const [claimedBatches, setClaimedBatches] = useState([
-    {
-      food_title: 'Nasi Box Ayam Bakar (Halal)',
-      donor: 'Hotel Borobudur Jakarta',
-      weight_kg: 15.4,
-      portion_count: 30,
-      status: 'In Transit'
-    }
-  ]);
+  const canonicalRole = useMemo(() => {
+    if (!currentUser?.role) return null;
+    return normalizeCanonicalRole(currentUser.role);
+  }, [currentUser]);
 
-  // AI Simulation State
+  const allowedTabs = useMemo(() => {
+    if (!canonicalRole) return [];
+    return ROLE_ALLOWED_TABS[canonicalRole] || [];
+  }, [canonicalRole]);
+
+  const [requestedPortal, setRequestedPortal] = useState('donor');
+
+  const activePortal = useMemo(() => {
+    if (allowedTabs.length === 0) return null;
+    return allowedTabs.includes(requestedPortal) ? requestedPortal : allowedTabs[0];
+  }, [allowedTabs, requestedPortal]);
+
+  const [listings, setListings] = useState(() => readSharedArray(SHARED_LISTINGS_KEY));
+  const [beneficiaries, setBeneficiaries] = useState(() => readSharedArray(SHARED_BENEFICIARIES_KEY));
+  const [dispatches, setDispatches] = useState(() => readSharedArray(SHARED_DISPATCHES_KEY));
   const [isAiNegotiating, setIsAiNegotiating] = useState(false);
-  const [aiStep, setAiStep] = useState(5);
-  const [isSpecsOpen, setIsSpecsOpen] = useState(false);
+  const [lastAgentResult, setLastAgentResult] = useState(null);
 
-  // Trigger Multi-Agent AI Simulation Flow
-  const handleTriggerAiDemo = (newListingData = null) => {
-    setIsAiNegotiating(true);
-    setAiStep(1);
+  const syncListingsState = (updater) => {
+    setListings(prev => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      writeSharedArray(SHARED_LISTINGS_KEY, next);
+      return next;
+    });
+  };
 
-    const listingTitle = newListingData?.food_title || 'Nasi Box Ayam Bakar (Halal)';
-    const weight = newListingData?.weight_kg || 15.4;
-    const portions = newListingData?.portion_count || 30;
+  const syncBeneficiariesState = (updater) => {
+    setBeneficiaries(prev => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      writeSharedArray(SHARED_BENEFICIARIES_KEY, next);
+      return next;
+    });
+  };
 
-    // Simulate multi-agent steps
-    setTimeout(() => setAiStep(2), 600);
-    setTimeout(() => setAiStep(3), 1300);
-    setTimeout(() => setAiStep(4), 2100);
-    setTimeout(() => {
-      setAiStep(5);
-      setIsAiNegotiating(false);
+  const syncDispatchesState = (updater) => {
+    setDispatches(prev => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      writeSharedArray(SHARED_DISPATCHES_KEY, next);
+      return next;
+    });
+  };
 
-      // Create new listing
-      const newListing = {
-        id: `list-${Date.now()}`,
-        food_title: listingTitle,
-        category: newListingData?.category || 'Protein & Carbs',
-        weight_kg: weight,
-        portion_count: portions,
-        cooked_time: 'Just now',
-        expiration_time: '3 hours remaining',
-        dietary_tags: newListingData?.dietary_tags || ['Halal', 'Non-Vegetarian'],
-        status: 'Matched',
-        matched_beneficiary: selectedShelter.organization_name,
-        created_at: new Date().toISOString()
-      };
+  // Merge any locally registered Beneficiary accounts into shared beneficiaries list
+  const getMergedBeneficiaries = (remoteList = []) => {
+    const localSaved = readSharedArray(SHARED_BENEFICIARIES_KEY);
+    const localUsers = readSharedArray(REGISTRY_USERS_KEY).filter(
+      u => normalizeCanonicalRole(u.role) === 'Beneficiary'
+    );
 
-      setListings(prev => [newListing, ...prev]);
+    const map = new Map();
+    localUsers.forEach(u => {
+      map.set(u.id, {
+        id: u.id,
+        beneficiary_id: u.id,
+        organization_name: u.organization_name || u.name,
+        full_name: u.name,
+        address: u.address || 'Jakarta',
+        latitude: u.latitude ?? -6.2889,
+        longitude: u.longitude ?? 106.7963,
+        requires_halal: true,
+        requires_vegetarian: false,
+        max_capacity_servings: 50,
+        operating_hours: '08:00 - 20:00'
+      });
+    });
+    localSaved.forEach(b => {
+      const key = b.beneficiary_id || b.id;
+      map.set(key, { ...(map.get(key) || {}), ...b });
+    });
+    remoteList.forEach(b => {
+      const key = b.beneficiary_id || b.id;
+      map.set(key, { ...(map.get(key) || {}), ...b });
+    });
+    return Array.from(map.values());
+  };
 
-      // Add to shelter's auto-claimed batches
-      setClaimedBatches(prev => [
-        {
-          food_title: listingTitle,
-          donor: selectedHotel.name,
-          weight_kg: weight,
-          portion_count: portions,
-          status: 'In Transit'
-        },
-        ...prev
+  useEffect(() => {
+    let active = true;
+    async function syncAllData() {
+      const health = await checkBackendHealth();
+      if (!active) return;
+      setBackendOnline(health.online);
+
+      if (!currentUser) return;
+
+      if (!health.online) {
+        syncListingsState(readSharedArray(SHARED_LISTINGS_KEY));
+        syncBeneficiariesState(getMergedBeneficiaries([]));
+        syncDispatchesState(readSharedArray(SHARED_DISPATCHES_KEY));
+        return;
+      }
+
+      const [remoteListings, remoteBeneficiaries, remoteDeliveries] = await Promise.all([
+        fetchListingsFromBackend(),
+        fetchBeneficiariesFromBackend(),
+        fetchDeliveriesFromBackend()
       ]);
 
-      // Reset courier dispatch to active
-      setDispatch({
-        ...INITIAL_DISPATCH,
-        food_item: `${listingTitle} (${portions} portions)`,
-        weight_kg: weight,
-        delivery_status: 'In Transit',
-        eta_mins: 18
-      });
+      if (!active) return;
 
-      confetti({ particleCount: 40, spread: 50, origin: { y: 0.5 } });
-    }, 2800);
+      if (Array.isArray(remoteListings) && remoteListings.length > 0) {
+        syncListingsState(remoteListings);
+      } else {
+        syncListingsState(readSharedArray(SHARED_LISTINGS_KEY));
+      }
+
+      syncBeneficiariesState(getMergedBeneficiaries(Array.isArray(remoteBeneficiaries) ? remoteBeneficiaries : []));
+
+      if (Array.isArray(remoteDeliveries) && remoteDeliveries.length > 0) {
+        syncDispatchesState(remoteDeliveries);
+      } else {
+        syncDispatchesState(readSharedArray(SHARED_DISPATCHES_KEY));
+      }
+    }
+    syncAllData();
+    return () => { active = false; };
+  }, [currentUser]);
+
+  const donorListings = useMemo(() => {
+    if (!currentUser || canonicalRole !== 'Donor') return [];
+    return listings.filter(l => l.donor_id === currentUser.id);
+  }, [listings, currentUser, canonicalRole]);
+
+  const currentShelterConstraints = useMemo(() => {
+    if (!currentUser || canonicalRole !== 'Beneficiary') return null;
+    const found = beneficiaries.find(b => b.beneficiary_id === currentUser.id || b.id === currentUser.id);
+    return {
+      beneficiary_id: currentUser.id,
+      requires_halal: true,
+      requires_vegetarian: false,
+      max_capacity_servings: 50,
+      operating_hours: '08:00 - 20:00',
+      ...(found || {})
+    };
+  }, [beneficiaries, currentUser, canonicalRole]);
+
+  const shelterAssignedBatches = useMemo(() => {
+    if (!currentUser || canonicalRole !== 'Beneficiary') return [];
+    const orgName = (currentUser.organization_name || '').trim().toLowerCase();
+    return listings.filter(l => {
+      if (l.status !== 'Matched' && l.status !== 'Delivered') return false;
+      if (l.matched_beneficiary_id && l.matched_beneficiary_id === currentUser.id) return true;
+      const targetName = (l.matched_beneficiary || '').trim().toLowerCase();
+      return Boolean(orgName && targetName && targetName === orgName);
+    });
+  }, [listings, currentUser, canonicalRole]);
+
+  const donorComputedMetrics = useMemo(() => {
+    const rescued = donorListings.filter(
+      l => l.status === 'Matched' || l.status === 'Delivered' || l.status === 'Completed'
+    );
+    const totalKg = rescued.reduce((sum, item) => sum + (Number(item.weight_kg) || 0), 0);
+    const totalMeals = rescued.reduce((sum, item) => sum + (Number(item.portion_count) || 0), 0);
+    const co2Kg = totalKg * 2.5;
+
+    const byDate = {};
+    rescued.forEach(item => {
+      const d = item.batch_date || (item.created_at ? item.created_at.split('T')[0] : new Date().toISOString().split('T')[0]);
+      if (!byDate[d]) byDate[d] = { date: d, kg: 0, meals: 0, co2: 0 };
+      const w = Number(item.weight_kg) || 0;
+      const m = Number(item.portion_count) || 0;
+      byDate[d].kg += w;
+      byDate[d].meals += m;
+      byDate[d].co2 += w * 2.5;
+    });
+
+    const weekly_savings = Object.values(byDate).sort((a, b) => a.date.localeCompare(b.date));
+
+    return {
+      total_food_saved_kg: totalKg,
+      total_meals_served: totalMeals,
+      co2_avoided_kg: co2Kg,
+      weekly_savings
+    };
+  }, [donorListings]);
+
+  const activeCourierDispatch = useMemo(() => {
+    if (dispatches.length === 0) return null;
+    return dispatches.find(d => d.delivery_status !== 'Delivered') || dispatches[0];
+  }, [dispatches]);
+
+  const handleAddListing = async (payload) => {
+    if (!currentUser || canonicalRole !== 'Donor' || !payload) return;
+    setIsAiNegotiating(true);
+
+    const allShelters = getMergedBeneficiaries(beneficiaries);
+
+    const backendRes = await createListingOnBackend({
+      donor_id: payload.donor_id,
+      food_title: payload.food_title,
+      category: payload.category,
+      batch_date: payload.batch_date,
+      weight_kg: payload.weight_kg,
+      portion_count: payload.portion_count,
+      cooked_time: payload.cooked_time,
+      expiration_time: payload.expiration_time
+    });
+
+    if (backendRes.success && backendRes.data) {
+      const created = backendRes.data;
+      const agentRes = backendRes.agent_matching;
+      setLastAgentResult(agentRes);
+
+      const isMatched = agentRes?.status === 'success';
+      const matchedShelterObj = allShelters.find(
+        b => (b.beneficiary_id || b.id) === agentRes?.matched_shelter_id
+      );
+      const matchedName =
+        agentRes?.matched_shelter_name ||
+        matchedShelterObj?.user_profiles?.organization_name ||
+        matchedShelterObj?.organization_name ||
+        null;
+      const matchPin = agentRes?.verification_pin || agentRes?.dispatch?.verification_pin || null;
+
+      const enrichedItem = {
+        ...created,
+        batch_date: payload.batch_date,
+        status: isMatched ? 'Matched' : 'Pending',
+        hotel_name: payload.hotel_name,
+        hotel_address: payload.hotel_address,
+        matched_beneficiary_id: agentRes?.matched_shelter_id || null,
+        matched_beneficiary: isMatched ? matchedName : null,
+        beneficiary_address: matchedShelterObj?.address || '',
+        verification_pin: matchPin
+      };
+
+      syncListingsState(prev => [enrichedItem, ...prev]);
+
+      if (isMatched && agentRes?.dispatch) {
+        const newDisp = {
+          ...agentRes.dispatch,
+          pickup: {
+            name: payload.hotel_name,
+            address: payload.hotel_address,
+            lat: currentUser.latitude,
+            lng: currentUser.longitude
+          },
+          delivery: {
+            name: matchedName,
+            address: enrichedItem.beneficiary_address,
+            lat: matchedShelterObj?.latitude,
+            lng: matchedShelterObj?.longitude
+          },
+          food_item: `${payload.food_title} (${payload.portion_count} portions)`,
+          weight_kg: payload.weight_kg,
+          distance_km: agentRes.dispatch.estimated_distance_km,
+          eta_mins: agentRes.dispatch.estimated_duration_mins,
+          qr_code_pin: matchPin
+        };
+        syncDispatchesState(prev => [newDisp, ...prev]);
+        confetti({ particleCount: 40, spread: 50, origin: { y: 0.5 } });
+      }
+
+      setIsAiNegotiating(false);
+      return;
+    }
+
+    // Multi-shelter capacity-aware + distance-scored local matching
+    const expMs = Date.parse(payload.expiration_time);
+    const remainingHours = (expMs - Date.now()) / 3600000;
+    const logs = [`Berhasil ambil listing '${payload.food_title}' & ${allShelters.length} kandidat panti.`];
+
+    if (allShelters.length === 0) {
+      logs.push('REJECTED: Belum ada akun Beneficiary/Panti yang terdaftar.');
+      syncListingsState(prev => [{ ...payload, id: `list-${Date.now()}`, status: 'Pending' }, ...prev]);
+      setLastAgentResult({ status: 'no_match_found', logs });
+      setIsAiNegotiating(false);
+      return;
+    }
+
+    if (remainingHours <= 0.35) {
+      logs.push(`REJECTED: Makanan hampir kadaluwarsa! Sisa waktu: ${remainingHours.toFixed(2)} jam.`);
+      syncListingsState(prev => [{ ...payload, id: `list-${Date.now()}`, status: 'Pending' }, ...prev]);
+      setLastAgentResult({ status: 'expired_risk', logs });
+      setIsAiNegotiating(false);
+      return;
+    }
+
+    const catLower = (payload.category || '').toLowerCase();
+    const isNonHalal = catLower.includes('non-halal');
+    const isHalal = !isNonHalal;
+    const isVeggie = catLower.includes('vegetarian') || catLower.includes('fruit');
+
+    // Track already allocated portions per shelter
+    const allocatedMap = {};
+    listings.forEach(l => {
+      if ((l.status === 'Matched' || l.status === 'Delivered') && l.matched_beneficiary_id) {
+        allocatedMap[l.matched_beneficiary_id] =
+          (allocatedMap[l.matched_beneficiary_id] || 0) + (Number(l.portion_count) || 0);
+      }
+    });
+
+    const scoredCandidates = allShelters
+      .filter(s => {
+        if (s.requires_halal && !isHalal) return false;
+        if (s.requires_vegetarian && !isVeggie) return false;
+        const maxCap = Number(s.max_capacity_servings) || 50;
+        const used = allocatedMap[s.beneficiary_id || s.id] || 0;
+        return maxCap - used > 0;
+      })
+      .map(s => {
+        const sid = s.beneficiary_id || s.id;
+        const maxCap = Number(s.max_capacity_servings) || 50;
+        const used = allocatedMap[sid] || 0;
+        const remainingCap = Math.max(0, maxCap - used);
+        const distKm = Number(
+          haversineKm(currentUser.latitude, currentUser.longitude, s.latitude, s.longitude).toFixed(2)
+        );
+        const headroomScore = (remainingCap / maxCap) * 50;
+        const fitScore = Math.min((Number(payload.portion_count) || 1) / Math.max(remainingCap, 1), 1) * 30;
+        const proximityScore = Math.max(0, 20 - distKm);
+        return {
+          shelter: s,
+          sid,
+          remainingCap,
+          distKm,
+          etaMins: Math.max(8, Math.round((distKm / 24) * 60)),
+          score: Number((headroomScore + fitScore + proximityScore).toFixed(1))
+        };
+      })
+      .sort((a, b) => b.score - a.score);
+
+    if (scoredCandidates.length === 0) {
+      logs.push('REJECTED: Tidak ada panti yang cocok dengan syarat halal/gizi atau sisa kapasitas.');
+      syncListingsState(prev => [{ ...payload, id: `list-${Date.now()}`, status: 'Pending' }, ...prev]);
+      setLastAgentResult({ status: 'no_match_found', logs });
+      setIsAiNegotiating(false);
+      return;
+    }
+
+    const winner = scoredCandidates[0];
+    const best = winner.shelter;
+    const matchPin = generateUniqueMatchPin();
+    const shelterName = best.organization_name || 'Beneficiary Shelter';
+    const shelterAddr = best.address || '';
+    const listingId = `list-${Date.now()}`;
+
+    logs.push(
+      `MATCH SUCCESS: Matched dengan '${shelterName}' (Skor: ${winner.score}, Jarak: ${winner.distKm} km, Sisa Kapasitas: ${winner.remainingCap} porsi, PIN: ${matchPin}).`
+    );
+
+    const matchedItem = {
+      ...payload,
+      id: listingId,
+      status: 'Matched',
+      matched_beneficiary_id: winner.sid,
+      matched_beneficiary: shelterName,
+      beneficiary_address: shelterAddr,
+      verification_pin: matchPin
+    };
+
+    syncListingsState(prev => [matchedItem, ...prev]);
+    syncDispatchesState(prev => [
+      {
+        id: `disp-${Date.now()}`,
+        listing_id: listingId,
+        pickup_address: payload.hotel_name,
+        delivery_address: shelterName,
+        pickup: { name: payload.hotel_name, address: payload.hotel_address, lat: currentUser.latitude, lng: currentUser.longitude },
+        delivery: { name: shelterName, address: shelterAddr, lat: best.latitude, lng: best.longitude },
+        food_item: `${payload.food_title} (${payload.portion_count} portions)`,
+        weight_kg: payload.weight_kg,
+        distance_km: winner.distKm,
+        eta_mins: winner.etaMins,
+        delivery_status: 'Assigned',
+        qr_code_pin: matchPin
+      },
+      ...prev
+    ]);
+    setLastAgentResult({ status: 'success', logs });
+    setIsAiNegotiating(false);
+    confetti({ particleCount: 40, spread: 50, origin: { y: 0.5 } });
   };
 
-  const handleCompleteDelivery = (_dispatchId) => {
-    setDispatch(prev => ({
-      ...prev,
-      delivery_status: 'Delivered',
-      eta_mins: 0
-    }));
+  const handleCompleteDelivery = async (dispatchId) => {
+    const target = dispatches.find(d => d.id === dispatchId) || activeCourierDispatch;
+    if (!target) return;
 
-    // Update impact metrics
-    setImpactMetrics(prev => ({
-      ...prev,
-      total_food_saved_kg: prev.total_food_saved_kg + 15.4,
-      total_meals_served: prev.total_meals_served + 30,
-      co2_avoided_kg: prev.co2_avoided_kg + 38.5
-    }));
+    const rescuedKg = Number(target.weight_kg) || 0;
+    const carbonOffsetKg = Number((rescuedKg * 2.5).toFixed(2));
+
+    await updateDeliveryStatusOnBackend(target.id, 'Delivered', currentUser?.id);
+    await createImpactLogOnBackend({
+      dispatch_id: String(target.id).startsWith('disp-') ? null : target.id,
+      weight_rescued_kg: rescuedKg,
+      carbon_offset_kg: carbonOffsetKg
+    });
+
+    syncDispatchesState(prev =>
+      prev.map(d => (d.id === target.id ? { ...d, delivery_status: 'Delivered', eta_mins: 0 } : d))
+    );
+    if (target.listing_id) {
+      syncListingsState(prev =>
+        prev.map(l => (l.id === target.listing_id ? { ...l, status: 'Delivered' } : l))
+      );
+    }
   };
 
-  const handleUpdatePreferences = (prefs) => {
-    setSelectedShelter(prev => ({
-      ...prev,
-      ...prefs
-    }));
-  };
-
-  const handleOpenAuthModal = (mode = 'login') => {
-    setAuthModalMode(mode);
-    setIsAuthModalOpen(true);
+  const handleUpdatePreferences = async (prefs) => {
+    await saveBeneficiaryConstraintsOnBackend(prefs);
+    syncBeneficiariesState(prev => {
+      const enriched = {
+        ...prefs,
+        id: currentUser.id,
+        organization_name: currentUser.organization_name || currentUser.name,
+        address: currentUser.address,
+        latitude: currentUser.latitude,
+        longitude: currentUser.longitude
+      };
+      const exists = prev.some(b => (b.beneficiary_id || b.id) === prefs.beneficiary_id);
+      if (exists) {
+        return prev.map(b => ((b.beneficiary_id || b.id) === prefs.beneficiary_id ? { ...b, ...enriched } : b));
+      }
+      return [...prev, enriched];
+    });
   };
 
   const handleAuthSuccess = (user) => {
-    setCurrentUser(user);
-    // Switch active portal to match user's role
-    if (user.role === 'donor') {
-      setActivePortal('donor');
-      const foundHotel = INITIAL_HOTELS.find(h => 
-        h.name.toLowerCase().includes((user.organization_name || '').toLowerCase()) ||
-        (user.organization_name || '').toLowerCase().includes(h.name.toLowerCase())
-      );
-      if (foundHotel) setSelectedHotel(foundHotel);
-    } else if (user.role === 'shelter') {
-      setActivePortal('shelter');
-      const foundShelter = INITIAL_BENEFICIARIES.find(b => 
-        b.organization_name.toLowerCase().includes((user.organization_name || '').toLowerCase()) ||
-        (user.organization_name || '').toLowerCase().includes(b.organization_name.toLowerCase())
-      );
-      if (foundShelter) setSelectedShelter(foundShelter);
-    } else if (user.role === 'courier') {
-      setActivePortal('courier');
+    const role = normalizeCanonicalRole(user.role);
+    const normalizedUser = { ...user, role, user_role: role };
+    const tabs = ROLE_ALLOWED_TABS[role] || [];
+    if (tabs.length > 0) setRequestedPortal(tabs[0]);
+    if (role === 'Beneficiary') {
+      syncBeneficiariesState(getMergedBeneficiaries(beneficiaries));
     }
+    setCurrentUser(normalizedUser);
   };
 
   const handleLogout = () => {
     clearStoredSession();
     setCurrentUser(null);
+    setLastAgentResult(null);
   };
+
+  if (!currentUser) {
+    return (
+      <AuthModal
+        isOpen={true}
+        initialMode="login"
+        onAuthSuccess={handleAuthSuccess}
+      />
+    );
+  }
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', backgroundColor: 'var(--bg-page)' }}>
-      
-      {/* Quiet Top Navigation */}
       <Navbar
         activePortal={activePortal}
-        setActivePortal={setActivePortal}
-        selectedHotel={selectedHotel}
-        setSelectedHotel={setSelectedHotel}
-        onTriggerAiDemo={() => handleTriggerAiDemo()}
-        onOpenSpecs={() => setIsSpecsOpen(true)}
-        currentUser={currentUser}
-        onOpenAuthModal={handleOpenAuthModal}
+        setActivePortal={setRequestedPortal}
+        currentUser={{ ...currentUser, role: canonicalRole }}
         onLogout={handleLogout}
+        backendOnline={backendOnline}
       />
 
-      {/* Main Working Surface */}
       <main className="app-container" style={{ flex: 1, paddingBottom: '48px' }}>
-        {activePortal === 'donor' && (
+        {activePortal === 'donor' && canonicalRole === 'Donor' && (
           <DonorPortal
-            hotel={selectedHotel}
-            listings={listings}
-            onAddListing={handleTriggerAiDemo}
+            donorUser={currentUser}
+            listings={donorListings}
+            onAddListing={handleAddListing}
             isAiNegotiating={isAiNegotiating}
+            lastAgentResult={lastAgentResult}
           />
         )}
 
-        {activePortal === 'shelter' && (
+        {activePortal === 'shelter' && canonicalRole === 'Beneficiary' && (
           <ShelterPortal
-            shelter={selectedShelter}
-            claimedBatches={claimedBatches}
+            beneficiaryUser={currentUser}
+            shelterConstraints={currentShelterConstraints}
+            claimedBatches={shelterAssignedBatches}
             onUpdatePreferences={handleUpdatePreferences}
-            onVerifyHandover={() => handleCompleteDelivery()}
+            onVerifyHandover={(batch) => {
+              const matchingDisp = dispatches.find(d => d.listing_id === batch.id);
+              if (matchingDisp) {
+                handleCompleteDelivery(matchingDisp.id);
+              } else {
+                syncListingsState(prev => prev.map(l => (l.id === batch.id ? { ...l, status: 'Delivered' } : l)));
+              }
+            }}
           />
         )}
 
-        {activePortal === 'courier' && (
-          <CourierPortal
-            dispatch={dispatch}
-            onCompleteDelivery={handleCompleteDelivery}
-          />
+        {activePortal === 'courier' && canonicalRole === 'Courier' && (
+          activeCourierDispatch ? (
+            <CourierPortal
+              courierUser={currentUser}
+              dispatch={activeCourierDispatch}
+              onCompleteDelivery={handleCompleteDelivery}
+            />
+          ) : (
+            <div className="panel" style={{ padding: '40px 24px', textAlign: 'center', marginTop: '24px' }}>
+              <h2 className="section-title">No Active Dispatches Assigned</h2>
+              <p className="section-desc">When a hotel food batch matches a beneficiary shelter, the street route and verification PIN will appear here.</p>
+            </div>
+          )
         )}
 
-        {activePortal === 'impact' && (
+        {activePortal === 'impact' && canonicalRole === 'Donor' && (
           <ImpactDashboard
-            metrics={impactMetrics}
-            hotelName={selectedHotel.name}
-            onOpenCsrReport={() => setIsSpecsOpen(true)}
+            metrics={donorComputedMetrics}
+            hotelName={currentUser.organization_name || currentUser.name}
+          />
+        )}
+
+        {activePortal === 'admin' && canonicalRole === 'Admin' && (
+          <AdminPortal
+            localListings={listings}
+            localBeneficiaries={beneficiaries}
           />
         )}
       </main>
 
-      {/* Clean Editorial Footer */}
       <footer style={{ backgroundColor: 'transparent', borderTop: '1px solid var(--border-subtle)', padding: '24px 0', fontSize: '12px', color: 'var(--text-muted)' }}>
         <div className="app-container" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
           <div>
@@ -219,21 +594,6 @@ export default function App() {
           </div>
         </div>
       </footer>
-
-      {/* Specs & MoU Modal */}
-      <ProjectSpecsModal
-        isOpen={isSpecsOpen}
-        onClose={() => setIsSpecsOpen(false)}
-      />
-
-      {/* Login & Sign Up Modal */}
-      <AuthModal
-        isOpen={isAuthModalOpen}
-        initialMode={authModalMode}
-        onClose={() => setIsAuthModalOpen(false)}
-        onAuthSuccess={handleAuthSuccess}
-      />
-
     </div>
   );
 }

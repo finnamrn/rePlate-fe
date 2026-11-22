@@ -1,20 +1,40 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { ShieldCheck, CheckCircle2, ArrowRight } from 'lucide-react';
 import InteractiveMap from './InteractiveMap';
+import { fetchDeliveryRouteFromBackend } from '../services/api';
 import confetti from 'canvas-confetti';
 
 export default function CourierPortal({ 
+  courierUser,
   dispatch, 
   onCompleteDelivery 
 }) {
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState(false);
   const [swipeProgress, setSwipeProgress] = useState(0);
+  const [routePolyline, setRoutePolyline] = useState([]);
+
   const isDelivered = dispatch?.delivery_status === 'Delivered';
+
+  useEffect(() => {
+    let active = true;
+    async function loadRoute() {
+      if (!dispatch?.id || String(dispatch.id).startsWith('disp-')) {
+        setRoutePolyline([]);
+        return;
+      }
+      const routeData = await fetchDeliveryRouteFromBackend(dispatch.id);
+      if (active && routeData?.route_polyline) {
+        setRoutePolyline(routeData.route_polyline);
+      }
+    }
+    loadRoute();
+    return () => { active = false; };
+  }, [dispatch?.id]);
 
   const handleVerifyPin = (e) => {
     e.preventDefault();
-    if (pinInput.trim() === (dispatch?.qr_code_pin || '8492')) {
+    if (pinInput.trim() === String(dispatch?.qr_code_pin || '')) {
       confetti({ particleCount: 70, spread: 60, origin: { y: 0.6 } });
       setPinError(false);
       if (onCompleteDelivery) onCompleteDelivery(dispatch?.id);
@@ -37,9 +57,13 @@ export default function CourierPortal({
     }
   };
 
+  const pickupLabel = dispatch?.pickup?.name || dispatch?.pickup_address || 'Hotel Donor';
+  const dropoffLabel = dispatch?.delivery?.name || dispatch?.delivery_address || 'Beneficiary Shelter';
+  const distanceKm = dispatch?.distance_km ?? dispatch?.estimated_distance_km ?? 8.4;
+  const etaMins = dispatch?.eta_mins ?? dispatch?.estimated_duration_mins ?? 18;
+
   return (
     <div>
-      
       {/* Open Page Header */}
       <div className="page-header">
         <div>
@@ -48,21 +72,22 @@ export default function CourierPortal({
           </div>
           <h1 className="page-title">Active Dispatch Route</h1>
           <p className="page-subtitle">
-            Courier: <strong>{dispatch?.courier_name}</strong> &bull; {dispatch?.vehicle} &bull; {dispatch?.courier_phone}
+            Courier: <strong>{courierUser?.name || dispatch?.courier_name}</strong>
+            {courierUser?.phone ? ` • ${courierUser.phone}` : ''}
           </p>
         </div>
 
         <div style={{ display: 'flex', gap: '20px', alignItems: 'center' }}>
           <div>
             <span className="num" style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)', display: 'block' }}>
-              {dispatch?.distance_km} km
+              {distanceKm} km
             </span>
             <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Trip Distance</span>
           </div>
           <div style={{ width: '1px', height: '24px', backgroundColor: 'var(--border-subtle)' }} />
           <div>
             <span className="num" style={{ fontSize: '20px', fontWeight: 700, color: isDelivered ? 'var(--brand-forest)' : 'var(--brand-primary)', display: 'block' }}>
-              {isDelivered ? 'Arrived' : `${dispatch?.eta_mins} min`}
+              {isDelivered ? 'Delivered' : `${etaMins} min`}
             </span>
             <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Estimated Arrival</span>
           </div>
@@ -77,22 +102,22 @@ export default function CourierPortal({
           <div style={{ marginBottom: '14px', display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
             <div>
               <h2 className="section-title">Telemetry & Street Route</h2>
-              <p className="section-desc">Jakarta Central to South Corridor via Thamrin & Kuningan</p>
+              <p className="section-desc">{pickupLabel} &rarr; {dropoffLabel}</p>
             </div>
             <span className={`status-pill ${isDelivered ? 'status-pill-neutral' : 'status-pill-matched'}`}>
-              {isDelivered ? 'Completed' : 'En Route'}
+              {dispatch?.delivery_status || 'Assigned'}
             </span>
           </div>
 
           <InteractiveMap
-            pickup={dispatch?.pickup}
-            delivery={dispatch?.delivery}
-            eta={dispatch?.eta_mins}
-            distance={dispatch?.distance_km}
+            pickup={{ name: pickupLabel, address: dispatch?.pickup?.address || pickupLabel }}
+            delivery={{ name: dropoffLabel, address: dispatch?.delivery?.address || dropoffLabel }}
+            eta={etaMins}
+            distance={distanceKm}
             isDelivered={isDelivered}
+            routePolyline={routePolyline}
           />
 
-          {/* Waypoints below map (clean typography, no heavy card border) */}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px', marginTop: '18px', paddingTop: '16px', borderTop: '1px solid var(--border-subtle)' }}>
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
@@ -101,9 +126,10 @@ export default function CourierPortal({
                   Pickup
                 </span>
               </div>
-              <strong style={{ fontSize: '14px', color: 'var(--text-primary)', display: 'block' }}>{dispatch?.pickup?.name}</strong>
-              <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '2px' }}>{dispatch?.pickup?.address}</p>
-              <p style={{ fontSize: '11.5px', color: 'var(--text-muted)', marginTop: '2px' }}>{dispatch?.pickup?.contact}</p>
+              <strong style={{ fontSize: '14px', color: 'var(--text-primary)', display: 'block' }}>{pickupLabel}</strong>
+              {dispatch?.pickup?.address && (
+                <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '2px' }}>{dispatch.pickup.address}</p>
+              )}
             </div>
 
             <div>
@@ -113,17 +139,16 @@ export default function CourierPortal({
                   Dropoff
                 </span>
               </div>
-              <strong style={{ fontSize: '14px', color: 'var(--text-primary)', display: 'block' }}>{dispatch?.delivery?.name}</strong>
-              <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '2px' }}>{dispatch?.delivery?.address}</p>
-              <p style={{ fontSize: '11.5px', color: 'var(--text-muted)', marginTop: '2px' }}>{dispatch?.delivery?.contact}</p>
+              <strong style={{ fontSize: '14px', color: 'var(--text-primary)', display: 'block' }}>{dropoffLabel}</strong>
+              {dispatch?.delivery?.address && (
+                <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '2px' }}>{dispatch.delivery.address}</p>
+              )}
             </div>
           </div>
         </div>
 
         {/* Right Column: Manifest & Verification */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-          
-          {/* Manifest */}
           <div className="panel">
             <div style={{ marginBottom: '14px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '10px' }}>
               <h2 className="section-title">Consignment Details</h2>
@@ -132,10 +157,10 @@ export default function CourierPortal({
 
             <div style={{ marginBottom: '14px' }}>
               <strong style={{ fontSize: '15px', color: 'var(--text-primary)', display: 'block' }}>
-                {dispatch?.food_item}
+                {dispatch?.food_item || 'Matched Surplus Food Batch'}
               </strong>
               <span className="num" style={{ fontSize: '13px', color: 'var(--text-secondary)', marginTop: '2px', display: 'block' }}>
-                Weight: <strong>{dispatch?.weight_kg} kg</strong>
+                Weight: <strong>{dispatch?.weight_kg || 15.4} kg</strong>
               </span>
             </div>
 
@@ -151,7 +176,7 @@ export default function CourierPortal({
           <div className="panel">
             <div style={{ marginBottom: '16px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '10px' }}>
               <h2 className="section-title">Handover Confirmation</h2>
-              <p className="section-desc">Swipe to complete or enter beneficiary PIN</p>
+              <p className="section-desc">Updates delivery_dispatches & parent listing status to Delivered</p>
             </div>
 
             {isDelivered ? (
@@ -161,13 +186,11 @@ export default function CourierPortal({
                   Trip Finalized
                 </strong>
                 <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '2px' }}>
-                  Verified with PIN {dispatch?.qr_code_pin || '8492'}. Impact records updated.
+                  Verified with PIN {dispatch?.qr_code_pin}. Impact log recorded.
                 </p>
               </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                
-                {/* Swipe to Complete Slider */}
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
                     <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-primary)' }}>
@@ -215,12 +238,11 @@ export default function CourierPortal({
                   <div style={{ flex: 1, height: '1px', backgroundColor: 'var(--border-subtle)' }} />
                 </div>
 
-                {/* 4-digit PIN fallback */}
                 <form onSubmit={handleVerifyPin} style={{ display: 'flex', gap: '8px' }}>
                   <input
                     type="text"
                     maxLength={4}
-                    placeholder="4-digit PIN (8492)"
+                    placeholder="4-digit PIN"
                     className="form-control num"
                     value={pinInput}
                     onChange={e => setPinInput(e.target.value)}
@@ -233,17 +255,14 @@ export default function CourierPortal({
 
                 {pinError && (
                   <span style={{ fontSize: '12px', color: 'var(--brand-danger)' }}>
-                    Incorrect PIN. Expected {dispatch?.qr_code_pin || '8492'}.
+                    Incorrect PIN. Check the 4-digit PIN displayed on the Shelter portal.
                   </span>
                 )}
               </div>
             )}
           </div>
-
         </div>
-
       </div>
-
     </div>
   );
 }
