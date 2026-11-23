@@ -18,7 +18,8 @@ import {
   saveBeneficiaryConstraintsOnBackend,
   fetchDeliveriesFromBackend,
   updateDeliveryStatusOnBackend,
-  createImpactLogOnBackend
+  createImpactLogOnBackend,
+  fetchUserProfileFromBackend
 } from './services/api';
 import confetti from 'canvas-confetti';
 
@@ -207,6 +208,16 @@ export default function App() {
       } else {
         syncDispatchesState(readSharedArray(SHARED_DISPATCHES_KEY));
       }
+
+      if (currentUser?.id && (!currentUser.organization_name || currentUser.organization_name === currentUser.name)) {
+        const userProf = await fetchUserProfileFromBackend(currentUser.id);
+        const orgName = userProf?.organization_name;
+        if (orgName && orgName !== currentUser.name) {
+          const updated = { ...currentUser, organization_name: orgName };
+          setCurrentUser(updated);
+          localStorage.setItem('replate_current_user', JSON.stringify(updated));
+        }
+      }
     }
     syncAllData();
     return () => { active = false; };
@@ -233,16 +244,29 @@ export default function App() {
 
   // Auto-heal currentUser.organization_name if corrupted to personal name
   useEffect(() => {
-    if (currentUser && canonicalRole === 'Beneficiary') {
+    if (!currentUser) return;
+
+    const localUsers = readSharedArray(REGISTRY_USERS_KEY);
+    const localMatch = localUsers.find(
+      u => u.email?.toLowerCase() === currentUser.email?.toLowerCase() || u.id === currentUser.id
+    );
+
+    let realOrg = null;
+
+    if (canonicalRole === 'Beneficiary') {
       const match = beneficiaries.find(b => b.beneficiary_id === currentUser.id || b.id === currentUser.id);
-      const realOrg = match?.organization_name || match?.user_profiles?.organization_name;
-      if (realOrg && realOrg !== currentUser.name && currentUser.organization_name === currentUser.name) {
-        const updated = { ...currentUser, organization_name: realOrg };
-        setCurrentUser(updated);
-        localStorage.setItem('replate_current_user', JSON.stringify(updated));
-      }
+      realOrg = match?.organization_name || match?.user_profiles?.organization_name || localMatch?.organization_name;
+    } else if (canonicalRole === 'Donor') {
+      const listingMatch = listings.find(l => l.donor_id === currentUser.id && l.hotel_name && l.hotel_name !== currentUser.name);
+      realOrg = localMatch?.organization_name || listingMatch?.hotel_name;
     }
-  }, [beneficiaries, currentUser, canonicalRole]);
+
+    if (realOrg && realOrg !== currentUser.name && (currentUser.organization_name === currentUser.name || !currentUser.organization_name)) {
+      const updated = { ...currentUser, organization_name: realOrg };
+      setCurrentUser(updated);
+      localStorage.setItem('replate_current_user', JSON.stringify(updated));
+    }
+  }, [beneficiaries, listings, currentUser, canonicalRole]);
 
   const shelterAssignedBatches = useMemo(() => {
     if (!currentUser || canonicalRole !== 'Beneficiary') return [];

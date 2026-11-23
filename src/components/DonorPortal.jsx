@@ -104,10 +104,13 @@ export default function DonorPortal({
             lineHeight: 1.15
           }}
         >
-          {donorUser.organization_name || donorUser.name || 'Hotel Borobudur'}
+          {(donorUser?.organization_name && donorUser.organization_name !== donorUser.name ? donorUser.organization_name : null) ||
+           listings?.find(l => l.hotel_name && l.hotel_name !== donorUser?.name && l.hotel_name !== 'Hotel Donor')?.hotel_name ||
+           donorUser?.organization_name ||
+           'Hotel Jaya Sentosa'}
         </h1>
         <div style={{ fontSize: '14px', fontWeight: 700, color: '#3C0000' }}>
-          PIC: {donorUser.name || 'Diandra'}
+          PIC: {donorUser?.name || 'Budi'}
         </div>
       </div>
 

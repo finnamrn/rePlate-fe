@@ -84,6 +84,25 @@ export async function fetchBeneficiariesFromBackend() {
   return null;
 }
 
+export async function fetchUserProfileFromBackend(userId) {
+  if (!userId) return null;
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/users/${userId}`, {
+      headers: getAuthHeaders(),
+      signal: AbortSignal.timeout(3000)
+    });
+    if (res.ok) {
+      const json = await res.json();
+      if (json.status === 'success' && json.data) {
+        return json.data.profile || json.data.account || json.data;
+      }
+    }
+  } catch {
+    // Offline
+  }
+  return null;
+}
+
 export async function saveBeneficiaryConstraintsOnBackend(constraintPayload) {
   try {
     const res = await fetch(`${API_BASE_URL}/api/beneficiaries/`, {
