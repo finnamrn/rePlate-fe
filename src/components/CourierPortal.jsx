@@ -167,8 +167,18 @@ export default function CourierPortal({
           </div>
 
           <InteractiveMap
-            pickup={{ name: pickupLabel, address: dispatch?.pickup?.address || pickupLabel }}
-            delivery={{ name: dropoffLabel, address: dispatch?.delivery?.address || dropoffLabel }}
+            pickup={{
+              name: pickupLabel,
+              address: dispatch?.pickup?.address || pickupLabel,
+              lat: dispatch?.pickup?.lat ?? dispatch?.pickup_lat ?? -6.1702,
+              lng: dispatch?.pickup?.lng ?? dispatch?.pickup_lon ?? 106.8310
+            }}
+            delivery={{
+              name: dropoffLabel,
+              address: dispatch?.delivery?.address || dropoffLabel,
+              lat: dispatch?.delivery?.lat ?? dispatch?.delivery_lat ?? -6.2889,
+              lng: dispatch?.delivery?.lng ?? dispatch?.delivery_lon ?? 106.7963
+            }}
             eta={etaMins}
             distance={distanceKm}
             isDelivered={isDelivered}

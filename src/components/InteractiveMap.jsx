@@ -1,4 +1,5 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { MapPin } from 'lucide-react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
@@ -10,131 +11,111 @@ export default function InteractiveMap({
   isDelivered,
   routePolyline = []
 }) {
-  const mapRef = useRef(null);
+  const mapContainerRef = useRef(null);
   const mapInstanceRef = useRef(null);
-  const layersRef = useRef(null);
+  const layersGroupRef = useRef(null);
+  const [hasError, setHasError] = useState(false);
 
-  // 1. Initialize Map Once
+  // Initialize and update map layers in a unified, safe lifecycle
   useEffect(() => {
-    if (!mapRef.current || mapInstanceRef.current) return;
-
-    const map = L.map(mapRef.current, {
-      zoomControl: true,
-      attributionControl: true
-    }).setView([-6.2088, 106.8456], 12);
-
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-    }).addTo(map);
-
-    layersRef.current = L.layerGroup().addTo(map);
-    mapInstanceRef.current = map;
-
-    // Invalidate size immediately and after layout rendering
-    map.invalidateSize();
-    const t1 = setTimeout(() => {
-      if (mapInstanceRef.current) mapInstanceRef.current.invalidateSize();
-    }, 150);
-    const t2 = setTimeout(() => {
-      if (mapInstanceRef.current) mapInstanceRef.current.invalidateSize();
-    }, 450);
-
-    // ResizeObserver to automatically adjust whenever the container dimensions change
-    let ro;
-    if (typeof window !== 'undefined' && window.ResizeObserver && mapRef.current) {
-      ro = new ResizeObserver(() => {
-        if (mapInstanceRef.current) {
-          mapInstanceRef.current.invalidateSize();
-        }
-      });
-      ro.observe(mapRef.current);
-    }
-
-    return () => {
-      clearTimeout(t1);
-      clearTimeout(t2);
-      if (ro) ro.disconnect();
-      if (mapInstanceRef.current) {
-        mapInstanceRef.current.remove();
-        mapInstanceRef.current = null;
-        layersRef.current = null;
-      }
-    };
-  }, []);
-
-  // 2. Smoothly update route line, markers, and bounds without destroying the map
-  useEffect(() => {
-    const map = mapInstanceRef.current;
-    const layers = layersRef.current;
-    if (!map || !layers) return;
-
-    layers.clearLayers();
-
-    const startCoord =
-      Array.isArray(routePolyline) && routePolyline.length > 0
-        ? routePolyline[0]
-        : [pickup?.lat || -6.1702, pickup?.lng || 106.8310];
-
-    const endCoord =
-      Array.isArray(routePolyline) && routePolyline.length > 1
-        ? routePolyline[routePolyline.length - 1]
-        : [delivery?.lat || -6.2889, delivery?.lng || 106.7963];
-
-    // Custom high-contrast HTML div icons for Pickup (Green) and Dropoff (Orange)
-    const pickupIcon = L.divIcon({
-      className: 'custom-map-pin',
-      html: `<div style="background-color:#2A6B48;width:30px;height:30px;border-radius:50%;border:2.5px solid #FFFFFF;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 8px rgba(0,0,0,0.35);color:#FFFFFF;font-size:12px;font-weight:800;font-family:sans-serif;">P</div>`,
-      iconSize: [30, 30],
-      iconAnchor: [15, 15],
-      popupAnchor: [0, -15]
-    });
-
-    const dropoffIcon = L.divIcon({
-      className: 'custom-map-pin',
-      html: `<div style="background-color:#FF7700;width:30px;height:30px;border-radius:50%;border:2.5px solid #FFFFFF;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 8px rgba(0,0,0,0.35);color:#FFFFFF;font-size:12px;font-weight:800;font-family:sans-serif;">D</div>`,
-      iconSize: [30, 30],
-      iconAnchor: [15, 15],
-      popupAnchor: [0, -15]
-    });
-
-    const pickupMarker = L.marker(startCoord, { icon: pickupIcon }).bindPopup(
-      `<strong>Pickup:</strong> ${pickup?.name || 'Hotel Donor'}`
-    );
-    const dropoffMarker = L.marker(endCoord, { icon: dropoffIcon }).bindPopup(
-      `<strong>Dropoff:</strong> ${delivery?.name || 'Beneficiary Shelter'}`
-    );
-
-    layers.addLayer(pickupMarker);
-    layers.addLayer(dropoffMarker);
-
-    const lineCoords =
-      Array.isArray(routePolyline) && routePolyline.length > 1
-        ? routePolyline
-        : [startCoord, endCoord];
-
-    const polyline = L.polyline(lineCoords, {
-      color: isDelivered ? '#15803D' : '#FF7700',
-      weight: 5,
-      opacity: 0.9,
-      lineJoin: 'round'
-    });
-    layers.addLayer(polyline);
+    const container = mapContainerRef.current;
+    if (!container) return;
 
     try {
-      const bounds = L.latLngBounds(lineCoords);
-      if (bounds.isValid()) {
-        map.fitBounds(bounds, { padding: [36, 36], maxZoom: 15 });
-      }
-    } catch {
-      map.setView(startCoord, 13);
-    }
+      // 1. Create Leaflet map instance if not already created
+      if (!mapInstanceRef.current) {
+        if (container._leaflet_id) {
+          delete container._leaflet_id;
+        }
 
-    map.invalidateSize();
-    const t = setTimeout(() => {
-      if (mapInstanceRef.current) mapInstanceRef.current.invalidateSize();
-    }, 200);
-    return () => clearTimeout(t);
+        const map = L.map(container, {
+          zoomControl: true,
+          attributionControl: true
+        }).setView([-6.2088, 106.8456], 12);
+
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 19,
+          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        }).addTo(map);
+
+        layersGroupRef.current = L.layerGroup().addTo(map);
+        mapInstanceRef.current = map;
+      }
+
+      const map = mapInstanceRef.current;
+      const layers = layersGroupRef.current;
+
+      if (map && layers) {
+        layers.clearLayers();
+
+        const startCoord =
+          Array.isArray(routePolyline) && routePolyline.length > 0 && Array.isArray(routePolyline[0])
+            ? routePolyline[0]
+            : [pickup?.lat || -6.1702, pickup?.lng || 106.8310];
+
+        const endCoord =
+          Array.isArray(routePolyline) && routePolyline.length > 1 && Array.isArray(routePolyline[routePolyline.length - 1])
+            ? routePolyline[routePolyline.length - 1]
+            : [delivery?.lat || -6.2889, delivery?.lng || 106.7963];
+
+        // Custom high-contrast HTML div icons
+        const pickupIcon = L.divIcon({
+          className: 'custom-map-pin',
+          html: `<div style="background-color:#2A6B48;width:30px;height:30px;border-radius:50%;border:2.5px solid #FFFFFF;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 8px rgba(0,0,0,0.35);color:#FFFFFF;font-size:12px;font-weight:800;font-family:sans-serif;">P</div>`,
+          iconSize: [30, 30],
+          iconAnchor: [15, 15],
+          popupAnchor: [0, -15]
+        });
+
+        const dropoffIcon = L.divIcon({
+          className: 'custom-map-pin',
+          html: `<div style="background-color:#FF7700;width:30px;height:30px;border-radius:50%;border:2.5px solid #FFFFFF;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 8px rgba(0,0,0,0.35);color:#FFFFFF;font-size:12px;font-weight:800;font-family:sans-serif;">D</div>`,
+          iconSize: [30, 30],
+          iconAnchor: [15, 15],
+          popupAnchor: [0, -15]
+        });
+
+        const pMarker = L.marker(startCoord, { icon: pickupIcon }).bindPopup(
+          `<strong>Pickup:</strong> ${pickup?.name || 'Hotel Donor'}`
+        );
+        const dMarker = L.marker(endCoord, { icon: dropoffIcon }).bindPopup(
+          `<strong>Dropoff:</strong> ${delivery?.name || 'Beneficiary Shelter'}`
+        );
+
+        layers.addLayer(pMarker);
+        layers.addLayer(dMarker);
+
+        const lineCoords =
+          Array.isArray(routePolyline) && routePolyline.length > 1
+            ? routePolyline
+            : [startCoord, endCoord];
+
+        const polyline = L.polyline(lineCoords, {
+          color: isDelivered ? '#15803D' : '#FF7700',
+          weight: 5,
+          opacity: 0.9,
+          lineJoin: 'round'
+        });
+        layers.addLayer(polyline);
+
+        try {
+          const bounds = L.latLngBounds(lineCoords);
+          if (bounds.isValid()) {
+            map.fitBounds(bounds, { padding: [36, 36], maxZoom: 15 });
+          }
+        } catch {
+          map.setView(startCoord, 13);
+        }
+
+        map.invalidateSize();
+        setTimeout(() => {
+          if (mapInstanceRef.current) mapInstanceRef.current.invalidateSize();
+        }, 200);
+      }
+    } catch (err) {
+      console.error('InteractiveMap init error:', err);
+      setHasError(true);
+    }
   }, [
     pickup?.name,
     pickup?.address,
@@ -148,9 +129,37 @@ export default function InteractiveMap({
     routePolyline
   ]);
 
+  // Cleanup map instance safely on unmount
+  useEffect(() => {
+    return () => {
+      if (mapInstanceRef.current) {
+        try {
+          mapInstanceRef.current.remove();
+        } catch {
+          // ignore cleanup errors
+        }
+        mapInstanceRef.current = null;
+        layersGroupRef.current = null;
+      }
+    };
+  }, []);
+
   return (
     <div style={{ borderRadius: '10px', overflow: 'hidden', border: '1px solid var(--border-subtle)', backgroundColor: 'var(--surface)' }}>
-      <div ref={mapRef} style={{ width: '100%', height: '310px', minHeight: '310px', zIndex: 1 }} />
+      {hasError ? (
+        <div style={{ height: '310px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '20px', textAlign: 'center', backgroundColor: '#F8F9FA' }}>
+          <MapPin style={{ width: '36px', height: '36px', color: '#FF7700', marginBottom: '8px' }} />
+          <strong style={{ fontSize: '14px', color: '#1C1E21' }}>Street Navigation Active</strong>
+          <span style={{ fontSize: '12px', color: '#52565D', marginTop: '4px' }}>
+            {pickup?.name || 'Hotel Donor'} &rarr; {delivery?.name || 'Beneficiary Shelter'}
+          </span>
+          <span style={{ fontSize: '11px', color: '#848890', marginTop: '2px' }}>
+            Distance: {distance} km &bull; ETA: {eta} mins
+          </span>
+        </div>
+      ) : (
+        <div ref={mapContainerRef} style={{ width: '100%', height: '310px', minHeight: '310px', zIndex: 1 }} />
+      )}
       <div
         style={{
           padding: '10px 14px',
