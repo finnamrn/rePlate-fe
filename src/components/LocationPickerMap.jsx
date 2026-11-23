@@ -69,6 +69,19 @@ export default function LocationPickerMap({
       mapInstanceRef.current = map;
       markerRef.current = marker;
 
+      map.invalidateSize();
+      setTimeout(() => map && map.invalidateSize(), 150);
+      setTimeout(() => map && map.invalidateSize(), 450);
+
+      if (window.ResizeObserver && mapContainerRef.current) {
+        const ro = new ResizeObserver(() => {
+          if (mapInstanceRef.current) {
+            mapInstanceRef.current.invalidateSize();
+          }
+        });
+        ro.observe(mapContainerRef.current);
+      }
+
       if (latitude == null || longitude == null) {
         onCoordinatesChange(Number(defaultLat.toFixed(6)), Number(defaultLng.toFixed(6)));
       }
