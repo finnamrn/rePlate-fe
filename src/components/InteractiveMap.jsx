@@ -1,23 +1,6 @@
 import React, { useEffect, useRef } from 'react';
-
-function ensureLeaflet() {
-  return new Promise((resolve) => {
-    if (window.L) {
-      resolve(window.L);
-      return;
-    }
-    const existing = document.getElementById('leaflet-js');
-    if (existing) {
-      existing.addEventListener('load', () => resolve(window.L));
-      return;
-    }
-    const script = document.createElement('script');
-    script.id = 'leaflet-js';
-    script.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
-    script.onload = () => resolve(window.L);
-    document.head.appendChild(script);
-  });
-}
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
 
 export default function InteractiveMap({
   pickup,
@@ -33,49 +16,45 @@ export default function InteractiveMap({
 
   // 1. Initialize Map Once
   useEffect(() => {
-    let active = true;
+    if (!mapRef.current || mapInstanceRef.current) return;
 
-    ensureLeaflet().then((L) => {
-      if (!active || !mapRef.current || mapInstanceRef.current) return;
+    const map = L.map(mapRef.current, {
+      zoomControl: true,
+      attributionControl: true
+    }).setView([-6.2088, 106.8456], 12);
 
-      const map = L.map(mapRef.current, {
-        zoomControl: true,
-        attributionControl: true
-      }).setView([-6.2088, 106.8456], 12);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+    }).addTo(map);
 
-      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-      }).addTo(map);
+    layersRef.current = L.layerGroup().addTo(map);
+    mapInstanceRef.current = map;
 
-      layersRef.current = L.layerGroup().addTo(map);
-      mapInstanceRef.current = map;
+    // Invalidate size immediately and after layout rendering
+    map.invalidateSize();
+    const t1 = setTimeout(() => {
+      if (mapInstanceRef.current) mapInstanceRef.current.invalidateSize();
+    }, 150);
+    const t2 = setTimeout(() => {
+      if (mapInstanceRef.current) mapInstanceRef.current.invalidateSize();
+    }, 450);
 
-      // Invalidate size immediately and after layout rendering
-      map.invalidateSize();
-      const t1 = setTimeout(() => map && map.invalidateSize(), 150);
-      const t2 = setTimeout(() => map && map.invalidateSize(), 450);
-
-      // ResizeObserver to automatically adjust whenever the container dimensions change
-      let ro;
-      if (typeof window !== 'undefined' && window.ResizeObserver && mapRef.current) {
-        ro = new ResizeObserver(() => {
-          if (mapInstanceRef.current) {
-            mapInstanceRef.current.invalidateSize();
-          }
-        });
-        ro.observe(mapRef.current);
-      }
-
-      return () => {
-        clearTimeout(t1);
-        clearTimeout(t2);
-        if (ro) ro.disconnect();
-      };
-    });
+    // ResizeObserver to automatically adjust whenever the container dimensions change
+    let ro;
+    if (typeof window !== 'undefined' && window.ResizeObserver && mapRef.current) {
+      ro = new ResizeObserver(() => {
+        if (mapInstanceRef.current) {
+          mapInstanceRef.current.invalidateSize();
+        }
+      });
+      ro.observe(mapRef.current);
+    }
 
     return () => {
-      active = false;
+      clearTimeout(t1);
+      clearTimeout(t2);
+      if (ro) ro.disconnect();
       if (mapInstanceRef.current) {
         mapInstanceRef.current.remove();
         mapInstanceRef.current = null;
@@ -88,9 +67,8 @@ export default function InteractiveMap({
   useEffect(() => {
     const map = mapInstanceRef.current;
     const layers = layersRef.current;
-    if (!map || !layers || !window.L) return;
+    if (!map || !layers) return;
 
-    const L = window.L;
     layers.clearLayers();
 
     const startCoord =
@@ -153,7 +131,9 @@ export default function InteractiveMap({
     }
 
     map.invalidateSize();
-    const t = setTimeout(() => map && map.invalidateSize(), 200);
+    const t = setTimeout(() => {
+      if (mapInstanceRef.current) mapInstanceRef.current.invalidateSize();
+    }, 200);
     return () => clearTimeout(t);
   }, [
     pickup?.name,

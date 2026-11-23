@@ -1,31 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Search, MapPin } from 'lucide-react';
-
-function ensureLeafletLoaded() {
-  return new Promise((resolve) => {
-    if (window.L) {
-      resolve(window.L);
-      return;
-    }
-    if (!document.getElementById('leaflet-css')) {
-      const link = document.createElement('link');
-      link.id = 'leaflet-css';
-      link.rel = 'stylesheet';
-      link.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
-      document.head.appendChild(link);
-    }
-    const existingScript = document.getElementById('leaflet-js');
-    if (existingScript) {
-      existingScript.addEventListener('load', () => resolve(window.L));
-      return;
-    }
-    const script = document.createElement('script');
-    script.id = 'leaflet-js';
-    script.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
-    script.onload = () => resolve(window.L);
-    document.body.appendChild(script);
-  });
-}
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
 
 export default function LocationPickerMap({
   address,
@@ -44,51 +20,63 @@ export default function LocationPickerMap({
   const defaultLng = longitude ?? 106.8456;
 
   useEffect(() => {
-    let active = true;
-    ensureLeafletLoaded().then((L) => {
-      if (!active || !mapContainerRef.current || mapInstanceRef.current) return;
+    if (!mapContainerRef.current || mapInstanceRef.current) return;
 
-      const map = L.map(mapContainerRef.current).setView([defaultLat, defaultLng], 13);
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; OpenStreetMap'
-      }).addTo(map);
+    const map = L.map(mapContainerRef.current).setView([defaultLat, defaultLng], 13);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+    }).addTo(map);
 
-      const marker = L.marker([defaultLat, defaultLng], { draggable: true }).addTo(map);
-
-      marker.on('dragend', () => {
-        const pos = marker.getLatLng();
-        onCoordinatesChange(Number(pos.lat.toFixed(6)), Number(pos.lng.toFixed(6)));
-      });
-
-      map.on('click', (e) => {
-        const { lat, lng } = e.latlng;
-        marker.setLatLng([lat, lng]);
-        onCoordinatesChange(Number(lat.toFixed(6)), Number(lng.toFixed(6)));
-      });
-
-      mapInstanceRef.current = map;
-      markerRef.current = marker;
-
-      map.invalidateSize();
-      setTimeout(() => map && map.invalidateSize(), 150);
-      setTimeout(() => map && map.invalidateSize(), 450);
-
-      if (window.ResizeObserver && mapContainerRef.current) {
-        const ro = new ResizeObserver(() => {
-          if (mapInstanceRef.current) {
-            mapInstanceRef.current.invalidateSize();
-          }
-        });
-        ro.observe(mapContainerRef.current);
-      }
-
-      if (latitude == null || longitude == null) {
-        onCoordinatesChange(Number(defaultLat.toFixed(6)), Number(defaultLng.toFixed(6)));
-      }
+    const pinIcon = L.divIcon({
+      className: 'custom-picker-pin',
+      html: `<div style="background-color:#FF7700;width:32px;height:32px;border-radius:50%;border:2.5px solid #FFFFFF;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 8px rgba(0,0,0,0.35);color:#FFFFFF;font-size:14px;font-weight:800;font-family:sans-serif;">📍</div>`,
+      iconSize: [32, 32],
+      iconAnchor: [16, 16]
     });
 
+    const marker = L.marker([defaultLat, defaultLng], { draggable: true, icon: pinIcon }).addTo(map);
+
+    marker.on('dragend', () => {
+      const pos = marker.getLatLng();
+      onCoordinatesChange(Number(pos.lat.toFixed(6)), Number(pos.lng.toFixed(6)));
+    });
+
+    map.on('click', (e) => {
+      const { lat, lng } = e.latlng;
+      marker.setLatLng([lat, lng]);
+      onCoordinatesChange(Number(lat.toFixed(6)), Number(lng.toFixed(6)));
+    });
+
+    mapInstanceRef.current = map;
+    markerRef.current = marker;
+
+    map.invalidateSize();
+    const t1 = setTimeout(() => {
+      if (mapInstanceRef.current) mapInstanceRef.current.invalidateSize();
+    }, 150);
+    const t2 = setTimeout(() => {
+      if (mapInstanceRef.current) mapInstanceRef.current.invalidateSize();
+    }, 450);
+
+    let ro;
+    if (typeof window !== 'undefined' && window.ResizeObserver && mapContainerRef.current) {
+      ro = new ResizeObserver(() => {
+        if (mapInstanceRef.current) {
+          mapInstanceRef.current.invalidateSize();
+        }
+      });
+      ro.observe(mapContainerRef.current);
+    }
+
+    if (latitude == null || longitude == null) {
+      onCoordinatesChange(Number(defaultLat.toFixed(6)), Number(defaultLng.toFixed(6)));
+    }
+
     return () => {
-      active = false;
+      clearTimeout(t1);
+      clearTimeout(t2);
+      if (ro) ro.disconnect();
       if (mapInstanceRef.current) {
         mapInstanceRef.current.remove();
         mapInstanceRef.current = null;
