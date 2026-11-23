@@ -22,13 +22,11 @@ export default function Navbar({
     }
     if (userRole === 'Beneficiary') {
       return [
-        { id: 'impact', label: 'Dashboard' },
         { id: 'shelter', label: 'Shelter Beneficiary' }
       ];
     }
     if (userRole === 'Courier') {
       return [
-        { id: 'impact', label: 'Dashboard' },
         { id: 'courier', label: 'Courier & Route' }
       ];
     }
