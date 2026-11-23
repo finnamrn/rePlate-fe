@@ -295,8 +295,8 @@ export default function ShelterPortal({
 
         {/* Right: Incoming Food Batches (with Source Hotel) + Unique Per-Match QR/PIN */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-          <div>
-            <div style={{ marginBottom: '14px' }}>
+          <div className="panel">
+            <div style={{ marginBottom: '16px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '10px' }}>
               <h2 className="section-title">Incoming Food Allocations</h2>
               <p className="section-desc">Click a matched batch below to view its unique handover QR &amp; PIN</p>
             </div>
@@ -310,7 +310,7 @@ export default function ShelterPortal({
                       key={batch.id || i}
                       onClick={() => setSelectedBatchId(batch.id)}
                       style={{
-                        backgroundColor: isSelected ? 'var(--brand-forest-soft)' : 'var(--surface)',
+                        backgroundColor: isSelected ? 'var(--brand-forest-soft)' : 'var(--surface-subtle)',
                         border: isSelected ? '1.5px solid var(--brand-forest)' : '1px solid var(--border-subtle)',
                         borderLeft: '4px solid var(--brand-forest)',
                         borderRadius: '8px',
@@ -352,7 +352,7 @@ export default function ShelterPortal({
                 })}
               </div>
             ) : (
-              <div style={{ padding: '24px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px', backgroundColor: 'var(--surface)', border: '1px solid var(--border-subtle)', borderRadius: '8px' }}>
+              <div style={{ padding: '24px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px', backgroundColor: 'var(--surface-subtle)', border: '1px solid var(--border-subtle)', borderRadius: '8px' }}>
                 No matched batches yet. Once a hotel batch matches your rules, it will appear here with its source hotel and unique PIN.
               </div>
             )}

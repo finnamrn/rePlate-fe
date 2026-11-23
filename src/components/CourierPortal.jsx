@@ -155,10 +155,10 @@ export default function CourierPortal({
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.4fr) minmax(0, 1fr)', gap: '20px', marginBottom: '40px' }}>
         
         {/* Left Column: Map & Waypoints */}
-        <div>
+        <div className="panel">
           <div style={{ marginBottom: '14px', display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
             <div>
-              <h2 className="section-title">Telemetry & Street Route</h2>
+              <h2 className="section-title">Telemetry &amp; Street Route</h2>
               <p className="section-desc">{pickupLabel} &rarr; {dropoffLabel}</p>
             </div>
             <span className={`status-pill ${isDelivered ? 'status-pill-neutral' : 'status-pill-matched'}`}>

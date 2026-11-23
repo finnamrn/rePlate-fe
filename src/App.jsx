@@ -634,12 +634,27 @@ export default function App() {
         )}
       </main>
 
-      <footer style={{ backgroundColor: 'transparent', borderTop: '1px solid rgba(255, 255, 255, 0.1)', padding: '20px 0', fontSize: '12px', color: 'rgba(255, 255, 255, 0.6)' }}>
-        <div style={{ maxWidth: '1080px', margin: '0 auto', padding: '0 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+      <footer style={{ padding: '0 20px 24px 20px', maxWidth: '1080px', margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
+        <div
+          style={{
+            backgroundColor: '#FFFBC6',
+            borderRadius: '20px',
+            padding: '12px 24px',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '8px',
+            boxShadow: '0 6px 20px rgba(0, 0, 0, 0.25)',
+            fontSize: '12.5px',
+            color: '#8D0E17',
+            fontFamily: "'Poppins', sans-serif"
+          }}
+        >
           <div>
-            <strong style={{ color: '#FFFFFF' }}>rePlate</strong> &mdash; Food Surplus Redistribution Platform
+            <strong style={{ color: '#8D0E17', fontWeight: 800 }}>rePlate</strong> &mdash; Food Surplus Redistribution Platform
           </div>
-          <div>
+          <div style={{ fontWeight: 600 }}>
             Universitas Indonesia &bull; Fakultas Teknik &bull; Group 12 (2026)
           </div>
         </div>

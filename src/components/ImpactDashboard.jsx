@@ -13,21 +13,40 @@ export default function ImpactDashboard({ metrics, hotelName }) {
 
   if (totalKg <= 0) {
     return (
-      <div>
-        <div className="page-header">
-          <div>
-            <div style={{ fontSize: '12px', fontWeight: 700, color: '#FF7700', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '4px' }}>
-              SUSTAINABILITY &amp; ESG ENVIRONMENTAL IMPACT
-            </div>
-            <h1 className="page-title" style={{ color: '#FFFBC6', fontSize: '32px' }}>{hotelName} &mdash; Impact Analytics</h1>
-            <p className="page-subtitle" style={{ color: 'rgba(255,251,198,0.7)' }}>Verified data computed from confirmed rescued &amp; delivered surplus food batches</p>
+      <div style={{ fontFamily: "'Poppins', sans-serif" }}>
+        <div
+          style={{
+            backgroundColor: '#FFFBC6',
+            borderRadius: '20px',
+            padding: '26px 34px',
+            boxShadow: '0 8px 24px rgba(0, 0, 0, 0.3)',
+            marginBottom: '20px',
+            boxSizing: 'border-box'
+          }}
+        >
+          <div style={{ fontSize: '13px', fontWeight: 700, color: '#FF7700', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '4px' }}>
+            Sustainability &amp; ESG Environmental Impact
           </div>
+          <h1
+            style={{
+              fontSize: '30px',
+              fontWeight: 800,
+              color: '#8D0E17',
+              margin: '2px 0 6px 0',
+              lineHeight: 1.2
+            }}
+          >
+            {hotelName} &mdash; Impact Analytics
+          </h1>
+          <p style={{ fontSize: '13.5px', color: '#3C0000', margin: 0, fontWeight: 500 }}>
+            Verified data computed from confirmed rescued &amp; delivered surplus food batches
+          </p>
         </div>
 
         <div className="panel" style={{ padding: '40px 24px', textAlign: 'center' }}>
           <h2 className="section-title" style={{ marginBottom: '6px' }}>No Rescued Food Batches Yet</h2>
           <p className="section-desc" style={{ maxWidth: '480px', margin: '0 auto' }}>
-            Impact analytics, landfill $\text{CO}_2$ abatement, tree seedling equivalency, and daily trend charts will appear automatically once at least one surplus batch is matched to a beneficiary shelter.
+            Impact analytics, landfill CO2 abatement, tree seedling equivalency, and daily trend charts will appear automatically once at least one surplus batch is matched to a beneficiary shelter.
           </p>
         </div>
       </div>
@@ -40,15 +59,34 @@ export default function ImpactDashboard({ metrics, hotelName }) {
   );
 
   return (
-    <div>
-      <div className="page-header">
-        <div>
-          <div style={{ fontSize: '12px', fontWeight: 700, color: '#FF7700', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '4px' }}>
-            SUSTAINABILITY &amp; ESG ENVIRONMENTAL IMPACT
-          </div>
-          <h1 className="page-title" style={{ color: '#FFFBC6', fontSize: '32px' }}>{hotelName} &mdash; Impact Analytics</h1>
-          <p className="page-subtitle" style={{ color: 'rgba(255,251,198,0.7)' }}>Computed exclusively from verified matched &amp; delivered batches</p>
+    <div style={{ fontFamily: "'Poppins', sans-serif" }}>
+      <div
+        style={{
+          backgroundColor: '#FFFBC6',
+          borderRadius: '20px',
+          padding: '26px 34px',
+          boxShadow: '0 8px 24px rgba(0, 0, 0, 0.3)',
+          marginBottom: '20px',
+          boxSizing: 'border-box'
+        }}
+      >
+        <div style={{ fontSize: '13px', fontWeight: 700, color: '#FF7700', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '4px' }}>
+          Sustainability &amp; ESG Environmental Impact
         </div>
+        <h1
+          style={{
+            fontSize: '30px',
+            fontWeight: 800,
+            color: '#8D0E17',
+            margin: '2px 0 6px 0',
+            lineHeight: 1.2
+          }}
+        >
+          {hotelName} &mdash; Impact Analytics
+        </h1>
+        <p style={{ fontSize: '13.5px', color: '#3C0000', margin: 0, fontWeight: 500 }}>
+          Computed exclusively from verified matched &amp; delivered batches
+        </p>
       </div>
 
       {/* 4 Metric Cards */}

@@ -53,20 +53,64 @@ export default function AdminPortal({
   const listings = (overview?.listings && overview.listings.length > 0) ? overview.listings : localListings;
 
   return (
-    <div>
-      <div className="page-header">
+    <div style={{ fontFamily: "'Poppins', sans-serif" }}>
+      {/* 1. Header Banner matching design system */}
+      <div
+        style={{
+          backgroundColor: '#FFFBC6',
+          borderRadius: '20px',
+          padding: '26px 34px',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: '16px',
+          boxShadow: '0 8px 24px rgba(0, 0, 0, 0.3)',
+          marginBottom: '20px',
+          boxSizing: 'border-box'
+        }}
+      >
         <div>
-          <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--brand-primary)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '4px' }}>
+          <div style={{ fontSize: '13px', fontWeight: 700, color: '#FF7700', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '4px' }}>
             Admin Command &amp; Matching Audit
           </div>
-          <h1 className="page-title">Multi-Listing &amp; Beneficiary Allocation Monitor</h1>
-          <p className="page-subtitle">
+          <h1
+            style={{
+              fontSize: '30px',
+              fontWeight: 800,
+              color: '#8D0E17',
+              margin: '2px 0 6px 0',
+              lineHeight: 1.2
+            }}
+          >
+            Multi-Listing &amp; Beneficiary Allocation Monitor
+          </h1>
+          <p style={{ fontSize: '13.5px', color: '#3C0000', margin: 0, fontWeight: 500 }}>
             Inspect all registered hotels, beneficiary dietary/capacity constraints, OSRM distances, and match assignments
           </p>
         </div>
 
-        <button onClick={loadOverview} disabled={loading} className="btn btn-secondary">
-          <RefreshCw style={{ width: '14px', height: '14px' }} />
+        <button
+          type="button"
+          onClick={loadOverview}
+          disabled={loading}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '8px',
+            backgroundColor: '#FF7700',
+            color: '#FFFFFF',
+            border: 'none',
+            borderRadius: '24px',
+            padding: '10px 22px',
+            fontSize: '13px',
+            fontWeight: 700,
+            cursor: loading ? 'not-allowed' : 'pointer',
+            boxShadow: '0 4px 12px rgba(255, 119, 0, 0.35)',
+            transition: 'all 0.15s ease'
+          }}
+        >
+          <RefreshCw style={{ width: '15px', height: '15px', animation: loading ? 'spin 1s linear infinite' : 'none' }} />
           <span>{loading ? 'Refreshing...' : 'Refresh System State'}</span>
         </button>
       </div>
@@ -94,13 +138,17 @@ export default function AdminPortal({
       </div>
 
       {/* All Listings & Match Matrix */}
-      <div style={{ marginBottom: '32px' }}>
-        <div style={{ marginBottom: '12px' }}>
-          <h2 className="section-title">All Hotel Surplus Listings &amp; Match Assignments</h2>
-          <p className="section-desc">Verify which hotel posted each batch, which beneficiary matched, OSRM distance/ETA, and unique match PIN</p>
+      <div className="panel" style={{ padding: 0, overflow: 'hidden', marginBottom: '32px' }}>
+        <div style={{ padding: '20px 24px', borderBottom: '1px solid var(--border-subtle)', backgroundColor: 'var(--surface)' }}>
+          <h2 className="section-title" style={{ fontSize: '18px', fontWeight: 800, margin: 0, color: 'var(--text-primary)' }}>
+            All Hotel Surplus Listings &amp; Match Assignments
+          </h2>
+          <p className="section-desc" style={{ marginTop: '4px', fontSize: '12.5px' }}>
+            Verify which hotel posted each batch, which beneficiary matched, OSRM distance/ETA, and unique match PIN
+          </p>
         </div>
 
-        <div className="panel" style={{ padding: 0, overflowX: 'auto' }}>
+        <div style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', textAlign: 'left' }}>
             <thead>
               <tr style={{ borderBottom: '1px solid var(--border-subtle)', color: 'var(--text-muted)', fontSize: '12px' }}>
