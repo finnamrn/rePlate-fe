@@ -92,10 +92,14 @@ export default function ShelterPortal({
             lineHeight: 1.15
           }}
         >
-          {beneficiaryUser.organization_name || beneficiaryUser.name || 'Panti Asuhan An-Nur'}
+          {shelterConstraints?.organization_name ||
+           shelterConstraints?.user_profiles?.organization_name ||
+           (beneficiaryUser?.organization_name && beneficiaryUser.organization_name !== beneficiaryUser.name ? beneficiaryUser.organization_name : null) ||
+           beneficiaryUser?.organization_name ||
+           'Panti Asuhan An-Nur'}
         </h1>
         <div style={{ fontSize: '14px', fontWeight: 700, color: '#3C0000' }}>
-          Administrator: {beneficiaryUser.name || 'Bapak Suryo'}
+          Administrator: {beneficiaryUser?.name || 'Bapak Suryo'}
         </div>
       </div>
 

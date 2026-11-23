@@ -83,19 +83,41 @@ export async function loginUser({ email, password }) {
     if (res.ok) {
       const data = await res.json();
       const rawUser = data.user || data;
-      const role = normalizeCanonicalRole(rawUser.role || rawUser.user_role);
+      const rawProfile = data.profile || data.user_profile || (data.data && data.data.profile) || {};
+      const localUsers = getLocalRegistry();
+      const localMatched = localUsers.find(u => u.email?.toLowerCase() === cleanEmail || u.id === rawUser.id);
+
+      const role = normalizeCanonicalRole(rawUser.role || rawUser.user_role || data.role);
+
+      const resolvedOrgName =
+        rawProfile.organization_name ||
+        rawUser.organization_name ||
+        localMatched?.organization_name ||
+        (role === 'Beneficiary' ? 'Panti Asuhan' : (role === 'Donor' ? 'Hotel Donor' : (rawUser.full_name || rawUser.name || cleanEmail)));
+
+      const resolvedAddress =
+        rawProfile.address ||
+        rawUser.address ||
+        localMatched?.address ||
+        '';
+
+      const resolvedLat = rawProfile.latitude ?? rawUser.latitude ?? localMatched?.latitude ?? null;
+      const resolvedLng = rawProfile.longitude ?? rawUser.longitude ?? localMatched?.longitude ?? null;
+      const resolvedPhone = rawUser.phone || rawProfile.phone || localMatched?.phone || '';
+
       const userObj = {
         id: rawUser.id,
-        name: rawUser.full_name || rawUser.name || cleanEmail.split('@')[0],
+        name: rawUser.full_name || rawUser.name || localMatched?.name || cleanEmail.split('@')[0],
         email: rawUser.email || cleanEmail,
         role,
-        organization_name: rawUser.organization_name || rawUser.full_name || cleanEmail,
-        address: rawUser.address || '',
-        phone: rawUser.phone || '',
-        latitude: rawUser.latitude ?? null,
-        longitude: rawUser.longitude ?? null
+        organization_name: resolvedOrgName,
+        address: resolvedAddress,
+        phone: resolvedPhone,
+        latitude: resolvedLat,
+        longitude: resolvedLng
       };
       const saved = setStoredSession(userObj, data.access_token || `token-${userObj.id}`);
+      saveToLocalRegistry({ ...saved, password });
       return { success: true, user: saved, source: 'backend' };
     }
   } catch {
@@ -171,16 +193,17 @@ export async function signupUser({
     if (res.ok) {
       const data = await res.json();
       const rawUser = data.user || data;
+      const rawProfile = data.profile || data.user_profile || (data.data && data.data.profile) || {};
       const userObj = {
         id: rawUser.id,
-        name: rawUser.full_name || name.trim(),
+        name: rawUser.full_name || rawUser.name || name.trim(),
         email: cleanEmail,
         role: canonicalRole,
-        organization_name: rawUser.organization_name || orgName,
-        address: rawUser.address || address.trim(),
-        phone: rawUser.phone || phone.trim(),
-        latitude: rawUser.latitude ?? latitude,
-        longitude: rawUser.longitude ?? longitude
+        organization_name: rawProfile.organization_name || rawUser.organization_name || orgName,
+        address: rawProfile.address || rawUser.address || address.trim(),
+        phone: rawUser.phone || rawProfile.phone || phone.trim(),
+        latitude: rawProfile.latitude ?? rawUser.latitude ?? latitude,
+        longitude: rawProfile.longitude ?? rawUser.longitude ?? longitude
       };
       const saved = setStoredSession(userObj, data.access_token || `token-${userObj.id}`);
       saveToLocalRegistry({ ...saved, password });

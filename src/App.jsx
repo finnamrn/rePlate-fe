@@ -8,6 +8,7 @@ import ImpactDashboard from './components/ImpactDashboard';
 import AdminPortal from './components/AdminPortal';
 import AuthModal from './components/AuthModal';
 import FloatingFoodBackground from './components/FloatingFoodBackground';
+import ErrorBoundary from './components/ErrorBoundary';
 import { getStoredUser, clearStoredSession, normalizeCanonicalRole } from './services/auth';
 import {
   checkBackendHealth,
@@ -152,7 +153,19 @@ export default function App() {
     });
     remoteList.forEach(b => {
       const key = b.beneficiary_id || b.id;
-      map.set(key, { ...(map.get(key) || {}), ...b });
+      const prof = b.user_profiles || {};
+      const orgName = prof.organization_name || b.organization_name || map.get(key)?.organization_name;
+      const addr = prof.address || b.address || map.get(key)?.address || 'Jakarta';
+      const lat = prof.latitude ?? b.latitude ?? map.get(key)?.latitude ?? -6.2889;
+      const lng = prof.longitude ?? b.longitude ?? map.get(key)?.longitude ?? 106.7963;
+      map.set(key, {
+        ...(map.get(key) || {}),
+        ...b,
+        organization_name: orgName,
+        address: addr,
+        latitude: lat,
+        longitude: lng
+      });
     });
     return Array.from(map.values());
   };
@@ -209,12 +222,26 @@ export default function App() {
     const found = beneficiaries.find(b => b.beneficiary_id === currentUser.id || b.id === currentUser.id);
     return {
       beneficiary_id: currentUser.id,
+      organization_name: found?.organization_name || found?.user_profiles?.organization_name || currentUser.organization_name,
       requires_halal: true,
       requires_vegetarian: false,
       max_capacity_servings: 50,
       operating_hours: '08:00 - 20:00',
       ...(found || {})
     };
+  }, [beneficiaries, currentUser, canonicalRole]);
+
+  // Auto-heal currentUser.organization_name if corrupted to personal name
+  useEffect(() => {
+    if (currentUser && canonicalRole === 'Beneficiary') {
+      const match = beneficiaries.find(b => b.beneficiary_id === currentUser.id || b.id === currentUser.id);
+      const realOrg = match?.organization_name || match?.user_profiles?.organization_name;
+      if (realOrg && realOrg !== currentUser.name && currentUser.organization_name === currentUser.name) {
+        const updated = { ...currentUser, organization_name: realOrg };
+        setCurrentUser(updated);
+        localStorage.setItem('replate_current_user', JSON.stringify(updated));
+      }
+    }
   }, [beneficiaries, currentUser, canonicalRole]);
 
   const shelterAssignedBatches = useMemo(() => {
@@ -577,62 +604,64 @@ export default function App() {
         />
 
         <main style={{ maxWidth: '1080px', margin: '0 auto', width: '100%', padding: '0 20px 48px 20px', flex: 1, boxSizing: 'border-box' }}>
-        {activePortal === 'donor' && canonicalRole === 'Donor' && (
-          <DonorPortal
-            donorUser={currentUser}
-            listings={donorListings}
-            onAddListing={handleAddListing}
-            isAiNegotiating={isAiNegotiating}
-            lastAgentResult={lastAgentResult}
-          />
-        )}
+          <ErrorBoundary>
+            {activePortal === 'donor' && canonicalRole === 'Donor' && (
+              <DonorPortal
+                donorUser={currentUser}
+                listings={donorListings}
+                onAddListing={handleAddListing}
+                isAiNegotiating={isAiNegotiating}
+                lastAgentResult={lastAgentResult}
+              />
+            )}
 
-        {activePortal === 'shelter' && canonicalRole === 'Beneficiary' && (
-          <ShelterPortal
-            beneficiaryUser={currentUser}
-            shelterConstraints={currentShelterConstraints}
-            claimedBatches={shelterAssignedBatches}
-            onUpdatePreferences={handleUpdatePreferences}
-            onVerifyHandover={(batch) => {
-              const matchingDisp = dispatches.find(d => d.listing_id === batch.id);
-              if (matchingDisp) {
-                handleCompleteDelivery(matchingDisp.id);
-              } else {
-                syncListingsState(prev => prev.map(l => (l.id === batch.id ? { ...l, status: 'Delivered' } : l)));
-              }
-            }}
-          />
-        )}
+            {activePortal === 'shelter' && canonicalRole === 'Beneficiary' && (
+              <ShelterPortal
+                beneficiaryUser={currentUser}
+                shelterConstraints={currentShelterConstraints}
+                claimedBatches={shelterAssignedBatches}
+                onUpdatePreferences={handleUpdatePreferences}
+                onVerifyHandover={(batch) => {
+                  const matchingDisp = dispatches.find(d => d.listing_id === batch.id);
+                  if (matchingDisp) {
+                    handleCompleteDelivery(matchingDisp.id);
+                  } else {
+                    syncListingsState(prev => prev.map(l => (l.id === batch.id ? { ...l, status: 'Delivered' } : l)));
+                  }
+                }}
+              />
+            )}
 
-        {activePortal === 'courier' && canonicalRole === 'Courier' && (
-          activeCourierDispatch ? (
-            <CourierPortal
-              courierUser={currentUser}
-              dispatch={activeCourierDispatch}
-              onCompleteDelivery={handleCompleteDelivery}
-            />
-          ) : (
-            <div className="panel" style={{ padding: '40px 24px', textAlign: 'center', marginTop: '24px' }}>
-              <h2 className="section-title">No Active Dispatches Assigned</h2>
-              <p className="section-desc">When a hotel food batch matches a beneficiary shelter, the street route and verification PIN will appear here.</p>
-            </div>
-          )
-        )}
+            {activePortal === 'courier' && canonicalRole === 'Courier' && (
+              activeCourierDispatch ? (
+                <CourierPortal
+                  courierUser={currentUser}
+                  dispatch={activeCourierDispatch}
+                  onCompleteDelivery={handleCompleteDelivery}
+                />
+              ) : (
+                <div className="panel" style={{ padding: '40px 24px', textAlign: 'center', marginTop: '24px' }}>
+                  <h2 className="section-title">No Active Dispatches Assigned</h2>
+                  <p className="section-desc">When a hotel food batch matches a beneficiary shelter, the street route and verification PIN will appear here.</p>
+                </div>
+              )
+            )}
 
-        {activePortal === 'impact' && canonicalRole === 'Donor' && (
-          <ImpactDashboard
-            metrics={donorComputedMetrics}
-            hotelName={currentUser.organization_name || currentUser.name}
-          />
-        )}
+            {activePortal === 'impact' && canonicalRole === 'Donor' && (
+              <ImpactDashboard
+                metrics={donorComputedMetrics}
+                hotelName={currentUser.organization_name || currentUser.name}
+              />
+            )}
 
-        {activePortal === 'admin' && canonicalRole === 'Admin' && (
-          <AdminPortal
-            localListings={listings}
-            localBeneficiaries={beneficiaries}
-          />
-        )}
-      </main>
+            {activePortal === 'admin' && canonicalRole === 'Admin' && (
+              <AdminPortal
+                localListings={listings}
+                localBeneficiaries={beneficiaries}
+              />
+            )}
+          </ErrorBoundary>
+        </main>
 
       <footer style={{ padding: '0 20px 24px 20px', maxWidth: '1080px', margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
         <div
