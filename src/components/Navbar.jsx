@@ -1,6 +1,6 @@
 import React from 'react';
 import { LogOut, Sun, Moon } from 'lucide-react';
-import logoImg from '../assets/logo.png';
+import logoImg from '../assets/logo.svg';
 
 export default function Navbar({
   activePortal,
