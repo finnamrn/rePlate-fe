@@ -31,7 +31,6 @@ export default function Navbar({
       ];
     }
     return [
-      { id: 'impact', label: 'Dashboard' },
       { id: 'admin', label: 'Admin Monitor' }
     ];
   };
