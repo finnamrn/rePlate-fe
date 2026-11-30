@@ -6,7 +6,7 @@ const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000';
 
 export const DEMO_ACCOUNTS = [];
 
-async function fetchWithTimeout(url, options = {}, timeoutMs = 3000) {
+async function fetchWithTimeout(url, options = {}, timeoutMs = 15000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -74,14 +74,31 @@ function saveToLocalRegistry(user) {
 export async function loginUser({ email, password }) {
   const cleanEmail = email.trim().toLowerCase();
 
+  // Built-in Admin audit credential
+  if (cleanEmail === 'admin@replate.id' && password === 'admin123') {
+    const adminUser = setStoredSession(
+      {
+        id: '00000000-0000-0000-0000-000000000999',
+        profile_id: '00000000-0000-0000-0000-000000000999',
+        name: 'rePlate System Admin',
+        email: 'admin@replate.id',
+        role: 'Admin',
+        organization_name: 'rePlate Operations Command',
+        address: 'Universitas Indonesia, Depok'
+      },
+      'token-admin-root'
+    );
+    return { success: true, user: adminUser, source: 'local' };
+  }
+
   try {
     const res = await fetchWithTimeout(`${API_BASE_URL}/api/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email: cleanEmail, password })
     });
+    const data = await res.json().catch(() => ({}));
     if (res.ok) {
-      const data = await res.json();
       const rawUser = data.user || data;
       const rawProfile = data.profile || data.user_profile || (data.data && data.data.profile) || {};
       const localUsers = getLocalRegistry();
@@ -107,6 +124,7 @@ export async function loginUser({ email, password }) {
 
       const userObj = {
         id: rawUser.id,
+        profile_id: data.profile_id || rawProfile.id || rawUser.id,
         name: rawUser.full_name || rawUser.name || localMatched?.name || cleanEmail.split('@')[0],
         email: rawUser.email || cleanEmail,
         role,
@@ -120,38 +138,23 @@ export async function loginUser({ email, password }) {
       saveToLocalRegistry({ ...saved, password });
       return { success: true, user: saved, source: 'backend' };
     }
-  } catch {
-    // Aborted after 3s or offline — fall through to local check
-  }
 
-  // Built-in Admin audit credential
-  if (cleanEmail === 'admin@replate.id' && password === 'admin123') {
-    const adminUser = setStoredSession(
-      {
-        id: '00000000-0000-0000-0000-000000000999',
-        name: 'rePlate System Admin',
-        email: 'admin@replate.id',
-        role: 'Admin',
-        organization_name: 'rePlate Operations Command',
-        address: 'Universitas Indonesia, Depok'
-      },
-      'token-admin-root'
-    );
-    return { success: true, user: adminUser, source: 'local' };
-  }
-
-  const found = getLocalRegistry().find(
-    u => u.email.toLowerCase() === cleanEmail && u.password === password
-  );
-  if (!found) {
     return {
       success: false,
-      error: 'Account not found. Please Sign Up first or ensure FastAPI is running on port 8000.'
+      error: data.detail || data.message || `Login gagal (HTTP ${res.status}). Periksa kembali email dan password.`
+    };
+  } catch (err) {
+    if (err?.name === 'AbortError') {
+      return {
+        success: false,
+        error: 'Koneksi ke server timeout (15 detik). Silakan periksa jaringan Anda dan coba lagi.'
+      };
+    }
+    return {
+      success: false,
+      error: err?.message || 'Gagal terhubung ke server. Periksa koneksi internet Anda.'
     };
   }
-  const { password: _, ...safeUser } = found;
-  const saved = setStoredSession(safeUser, `local-${safeUser.id}`);
-  return { success: true, user: saved, source: 'local' };
 }
 
 export async function signupUser({
@@ -190,12 +193,13 @@ export async function signupUser({
         longitude
       })
     });
+    const data = await res.json().catch(() => ({}));
     if (res.ok) {
-      const data = await res.json();
       const rawUser = data.user || data;
       const rawProfile = data.profile || data.user_profile || (data.data && data.data.profile) || {};
       const userObj = {
         id: rawUser.id,
+        profile_id: data.profile_id || rawProfile.id || rawUser.id,
         name: rawUser.full_name || rawUser.name || name.trim(),
         email: cleanEmail,
         role: canonicalRole,
@@ -209,24 +213,21 @@ export async function signupUser({
       saveToLocalRegistry({ ...saved, password });
       return { success: true, user: saved, source: 'backend' };
     }
-  } catch {
-    // Aborted after 3s or offline — save locally
-  }
 
-  const newUser = {
-    id: crypto.randomUUID ? crypto.randomUUID() : `user-${Date.now()}`,
-    name: name.trim(),
-    email: cleanEmail,
-    password,
-    role: canonicalRole,
-    organization_name: orgName,
-    address: address.trim(),
-    phone: phone.trim(),
-    latitude,
-    longitude
-  };
-  saveToLocalRegistry(newUser);
-  const { password: _, ...safeUser } = newUser;
-  const saved = setStoredSession(safeUser, `local-${safeUser.id}`);
-  return { success: true, user: saved, source: 'local' };
+    return {
+      success: false,
+      error: data.detail || data.message || `Pendaftaran gagal (HTTP ${res.status}).`
+    };
+  } catch (err) {
+    if (err?.name === 'AbortError') {
+      return {
+        success: false,
+        error: 'Koneksi ke server timeout (15 detik). Pendaftaran gagal, silakan coba lagi.'
+      };
+    }
+    return {
+      success: false,
+      error: err?.message || 'Gagal terhubung ke server untuk mendaftar.'
+    };
+  }
 }

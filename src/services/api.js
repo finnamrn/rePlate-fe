@@ -34,7 +34,7 @@ export async function fetchListingsFromBackend() {
   try {
     const res = await fetch(`${API_BASE_URL}/api/listings/`, {
       headers: getAuthHeaders(),
-      signal: AbortSignal.timeout(3000)
+      signal: AbortSignal.timeout(12000)
     });
     if (res.ok) {
       const json = await res.json();
@@ -54,13 +54,13 @@ export async function createListingOnBackend(listingPayload) {
       method: 'POST',
       headers: getAuthHeaders(),
       body: JSON.stringify(listingPayload),
-      signal: AbortSignal.timeout(8000)
+      signal: AbortSignal.timeout(25000)
     });
     const json = await res.json().catch(() => ({}));
     if (res.ok && json.status === 'success') {
       return { success: true, data: json.data?.[0] || null, agent_matching: json.agent_matching || null };
     }
-    return { success: false, message: json.detail || 'Gagal menyimpan listing ke server.' };
+    return { success: false, offline: false, message: json.detail || json.message || 'Gagal menyimpan listing ke server.' };
   } catch {
     return { success: false, offline: true };
   }
@@ -70,7 +70,7 @@ export async function fetchBeneficiariesFromBackend() {
   try {
     const res = await fetch(`${API_BASE_URL}/api/beneficiaries/`, {
       headers: getAuthHeaders(),
-      signal: AbortSignal.timeout(3000)
+      signal: AbortSignal.timeout(12000)
     });
     if (res.ok) {
       const json = await res.json();
@@ -89,7 +89,7 @@ export async function fetchUserProfileFromBackend(userId) {
   try {
     const res = await fetch(`${API_BASE_URL}/api/users/${userId}`, {
       headers: getAuthHeaders(),
-      signal: AbortSignal.timeout(3000)
+      signal: AbortSignal.timeout(12000)
     });
     if (res.ok) {
       const json = await res.json();
@@ -125,7 +125,7 @@ export async function fetchDeliveriesFromBackend() {
   try {
     const res = await fetch(`${API_BASE_URL}/api/deliveries/`, {
       headers: getAuthHeaders(),
-      signal: AbortSignal.timeout(3000)
+      signal: AbortSignal.timeout(12000)
     });
     if (res.ok) {
       const json = await res.json();

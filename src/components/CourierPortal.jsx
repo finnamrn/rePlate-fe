@@ -35,7 +35,8 @@ export default function CourierPortal({
 
   const handleVerifyPin = (e) => {
     e.preventDefault();
-    if (pinInput.trim() === String(dispatch?.qr_code_pin || '')) {
+    const expectedPin = String(dispatch?.verification_pin || dispatch?.qr_code_pin || '');
+    if (expectedPin && pinInput.trim() === expectedPin) {
       confetti({ particleCount: 70, spread: 60, origin: { y: 0.6 } });
       setPinError(false);
       if (onCompleteDelivery) onCompleteDelivery(dispatch?.id);
@@ -253,7 +254,7 @@ export default function CourierPortal({
                   Trip Finalized
                 </strong>
                 <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '2px' }}>
-                  Verified with PIN {dispatch?.qr_code_pin}. Impact log recorded.
+                  Verified with PIN {dispatch?.verification_pin || dispatch?.qr_code_pin}. Impact log recorded.
                 </p>
               </div>
             ) : (

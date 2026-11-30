@@ -225,14 +225,16 @@ export default function App() {
 
   const donorListings = useMemo(() => {
     if (!currentUser || canonicalRole !== 'Donor') return [];
-    return listings.filter(l => l.donor_id === currentUser.id);
+    const ids = new Set([currentUser.profile_id, currentUser.id].filter(Boolean));
+    return listings.filter(l => ids.has(l.donor_id) || ids.has(l.donor_profile_id));
   }, [listings, currentUser, canonicalRole]);
 
   const currentShelterConstraints = useMemo(() => {
     if (!currentUser || canonicalRole !== 'Beneficiary') return null;
-    const found = beneficiaries.find(b => b.beneficiary_id === currentUser.id || b.id === currentUser.id);
+    const profileIds = new Set([currentUser.profile_id, currentUser.id].filter(Boolean));
+    const found = beneficiaries.find(b => profileIds.has(b.beneficiary_id) || profileIds.has(b.id));
     return {
-      beneficiary_id: currentUser.id,
+      beneficiary_id: currentUser.profile_id || currentUser.id,
       organization_name: found?.organization_name || found?.user_profiles?.organization_name || currentUser.organization_name,
       requires_halal: true,
       requires_vegetarian: false,
@@ -254,10 +256,12 @@ export default function App() {
     let realOrg = null;
 
     if (canonicalRole === 'Beneficiary') {
-      const match = beneficiaries.find(b => b.beneficiary_id === currentUser.id || b.id === currentUser.id);
+      const profileIds = new Set([currentUser.profile_id, currentUser.id].filter(Boolean));
+      const match = beneficiaries.find(b => profileIds.has(b.beneficiary_id) || profileIds.has(b.id));
       realOrg = match?.organization_name || match?.user_profiles?.organization_name || localMatch?.organization_name;
     } else if (canonicalRole === 'Donor') {
-      const listingMatch = listings.find(l => l.donor_id === currentUser.id && l.hotel_name && l.hotel_name !== currentUser.name);
+      const ids = new Set([currentUser.profile_id, currentUser.id].filter(Boolean));
+      const listingMatch = listings.find(l => (ids.has(l.donor_id) || ids.has(l.donor_profile_id)) && l.hotel_name && l.hotel_name !== currentUser.name);
       realOrg = localMatch?.organization_name || listingMatch?.hotel_name;
     }
 
@@ -271,9 +275,11 @@ export default function App() {
   const shelterAssignedBatches = useMemo(() => {
     if (!currentUser || canonicalRole !== 'Beneficiary') return [];
     const orgName = (currentUser.organization_name || '').trim().toLowerCase();
+    const profileIds = new Set([currentUser.profile_id, currentUser.id].filter(Boolean));
     return listings.filter(l => {
       if (l.status !== 'Matched' && l.status !== 'Delivered') return false;
-      if (l.matched_beneficiary_id && l.matched_beneficiary_id === currentUser.id) return true;
+      if (l.matched_beneficiary_id && profileIds.has(l.matched_beneficiary_id)) return true;
+      if (l.matched_beneficiary_user_id && l.matched_beneficiary_user_id === currentUser.id) return true;
       const targetName = (l.matched_beneficiary || '').trim().toLowerCase();
       return Boolean(orgName && targetName && targetName === orgName);
     });
@@ -385,6 +391,15 @@ export default function App() {
         confetti({ particleCount: 40, spread: 50, origin: { y: 0.5 } });
       }
 
+      setIsAiNegotiating(false);
+      return;
+    }
+
+    if (!backendRes.offline && backendRes.message) {
+      setLastAgentResult({
+        status: 'error',
+        logs: [`Backend Error: ${backendRes.message}`]
+      });
       setIsAiNegotiating(false);
       return;
     }

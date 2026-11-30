@@ -38,23 +38,29 @@ export default function DonorPortal({
     });
   };
 
+  const parseDecimal = (val, fallback) => {
+    const normalized = String(val ?? '').replace(',', '.').trim();
+    const parsed = parseFloat(normalized);
+    return Number.isFinite(parsed) ? parsed : fallback;
+  };
+
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!foodTitle.trim()) return;
 
     const nowMs = Date.now();
-    const cookedOffsetHrs = Math.max(0, parseFloat(cookedHoursAgo) || 0);
-    const expiryOffsetHrs = Math.max(0.01, parseFloat(expiryInHours) || 0.1);
+    const cookedOffsetHrs = Math.max(0, parseDecimal(cookedHoursAgo, 0));
+    const expiryOffsetHrs = Math.max(0.01, parseDecimal(expiryInHours, 0.1));
     const halalLabel = dietaryTags.includes('Halal') ? 'Halal' : 'Non-Halal';
 
     onAddListing({
-      donor_id: donorUser.id,
+      donor_id: donorUser.profile_id || donorUser.id,
       hotel_name: donorUser.organization_name || donorUser.name,
       hotel_address: donorUser.address || '',
       food_title: foodTitle.trim(),
       category: `${category} (${halalLabel})`,
       batch_date: batchDate || todayStr,
-      weight_kg: parseFloat(weightKg) || 10.0,
+      weight_kg: parseDecimal(weightKg, 10.0),
       portion_count: parseInt(portionCount, 10) || 20,
       cooked_time: new Date(nowMs - cookedOffsetHrs * 3600000).toISOString(),
       expiration_time: new Date(nowMs + expiryOffsetHrs * 3600000).toISOString(),
